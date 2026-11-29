@@ -1,0 +1,30 @@
+[
+  {
+    "id": "fixture-code-review",
+    "mode": "owned"
+  },
+  {
+    "id": "fixture-data-analysis",
+    "mode": "owned"
+  },
+  {
+    "id": "fixture-getting-started",
+    "mode": "owned"
+  },
+  {
+    "id": "fixture-nested-paths",
+    "mode": "owned"
+  },
+  {
+    "id": "fixture-release-notes",
+    "mode": "owned"
+  },
+  {
+    "id": "fixture-single-file",
+    "mode": "owned"
+  },
+  {
+    "id": "fixture-unicode-notes",
+    "mode": "owned"
+  }
+]

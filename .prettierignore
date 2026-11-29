@@ -6,3 +6,5 @@ node_modules
 pnpm-lock.yaml
 *.tsbuildinfo
 docs/specs/archive/SPEC-001-rev5.md
+skills/
+upstream/

@@ -12,8 +12,7 @@
  *   2. the generated catalog and manifests, and
  *   3. the entries and resources observed over MCP.
  *
- * This module intentionally depends on Node built-ins only so it can run
- * before the Worker runtime dependencies are installed:
+ * Run after installing the locked dependencies:
  *
  *   node scripts/build-skills.ts
  *   node scripts/build-skills.ts --check
@@ -22,7 +21,8 @@
 
 import { createHash } from "node:crypto";
 import type { Dirent } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { readSkillSources, readUpstreamFolders } from "./skill-sources.ts";
+import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -79,6 +79,7 @@ export interface Catalog {
 export interface BuildOptions {
   readonly skillsDir?: string;
   readonly limits?: Partial<CatalogLimits>;
+  readonly provenanceRoot?: string;
 }
 
 export class CatalogBuildError extends Error {
@@ -289,8 +290,13 @@ interface CollectedFile {
   readonly text: string;
 }
 
-async function collectSkillFiles(id: string, root: string): Promise<CollectedFile[]> {
+async function collectSkillFiles(
+  id: string,
+  root: string,
+  limits: CatalogLimits
+): Promise<CollectedFile[]> {
   const files: CollectedFile[] = [];
+  let totalBytes = 0;
 
   async function walk(directory: string, relativeParts: readonly string[]): Promise<void> {
     const entries = (await readdir(directory, { withFileTypes: true })).sort(compareNames);
@@ -306,7 +312,21 @@ async function collectSkillFiles(id: string, root: string): Promise<CollectedFil
         continue;
       }
       if (!entry.isFile()) fail(where, "only regular files and directories are allowed");
-      const bytes = new Uint8Array(await readFile(fullPath));
+      if (files.length === limits.skillFiles) {
+        fail(id, `skill has more than ${limits.skillFiles} files`);
+      }
+      const size = (await lstat(fullPath)).size;
+      if (size > limits.fileBytes) {
+        fail(where, `file is ${size} bytes; limit is ${limits.fileBytes}`);
+      }
+      const bytes = await readFile(fullPath);
+      if (bytes.byteLength > limits.fileBytes) {
+        fail(where, `file is ${bytes.byteLength} bytes; limit is ${limits.fileBytes}`);
+      }
+      totalBytes += bytes.byteLength;
+      if (totalBytes > limits.skillBytes) {
+        fail(id, `skill is ${totalBytes} bytes; limit is ${limits.skillBytes}`);
+      }
       let text: string;
       try {
         text = TEXT_DECODER.decode(bytes);
@@ -322,22 +342,28 @@ async function collectSkillFiles(id: string, root: string): Promise<CollectedFil
   return files;
 }
 
-async function buildSkill(
+function digestSnapshot(files: readonly CollectedFile[]): string {
+  const manifest = [...files]
+    .sort((left, right) => compareStrings(left.relativePath, right.relativePath))
+    .map((file) => [file.relativePath, sha256Digest(file.bytes)]);
+  return sha256Digest(TEXT_ENCODER.encode(JSON.stringify(manifest)));
+}
+
+export async function digestUpstreamSnapshot(directory: string): Promise<string> {
+  if (!(await lstat(directory)).isDirectory()) fail("upstream", "must be a directory");
+  return digestSnapshot(await collectSkillFiles("upstream", directory, DEFAULT_LIMITS));
+}
+
+function buildSkill(
   id: string,
-  root: string,
-  limits: CatalogLimits
-): Promise<{ skill: CatalogSkill; files: Record<string, string>; bytes: number }> {
+  collected: readonly CollectedFile[]
+): { skill: CatalogSkill; files: Record<string, string>; bytes: number } {
   if (id.length > 64 || !SKILL_ID_PATTERN.test(id)) {
     fail(`skills/${id}`, "folder name must be 1-64 lowercase letters, digits and single hyphens");
   }
 
-  const collected = await collectSkillFiles(id, root);
   const manifest = collected.find((file) => file.relativePath === "SKILL.md");
   if (manifest === undefined) fail(`${id}/SKILL.md`, "missing SKILL.md");
-  if (collected.length > limits.skillFiles) {
-    fail(id, `skill has ${collected.length} files; limit is ${limits.skillFiles}`);
-  }
-
   const frontmatter = parseFrontmatter(manifest.text);
   validateFrontmatter(id, frontmatter);
 
@@ -345,12 +371,6 @@ async function buildSkill(
   const files: Record<string, string> = {};
   let bytes = 0;
   for (const file of collected) {
-    if (file.bytes.byteLength > limits.fileBytes) {
-      fail(
-        `${id}/${file.relativePath}`,
-        `file is ${file.bytes.byteLength} bytes; limit is ${limits.fileBytes}`
-      );
-    }
     bytes += file.bytes.byteLength;
     const uri = skillUri(id, file.relativePath);
     if (Object.hasOwn(files, uri))
@@ -358,7 +378,6 @@ async function buildSkill(
     files[uri] = file.text;
     resources.push({ uri, digest: sha256Digest(file.bytes), size: file.bytes.byteLength });
   }
-  if (bytes > limits.skillBytes) fail(id, `skill is ${bytes} bytes; limit is ${limits.skillBytes}`);
   resources.sort((left, right) => compareStrings(left.uri, right.uri));
 
   return {
@@ -376,8 +395,14 @@ async function buildSkill(
 export async function buildCatalog(options: BuildOptions = {}): Promise<Catalog> {
   const skillsDir = path.resolve(options.skillsDir ?? DEFAULT_SKILLS_DIR);
   const limits = resolveLimits(options.limits);
+  const provenanceRoot =
+    options.provenanceRoot ?? (skillsDir === DEFAULT_SKILLS_DIR ? REPO_ROOT : undefined);
+  const sources = provenanceRoot === undefined ? undefined : await readSkillSources(provenanceRoot);
+  const upstream =
+    provenanceRoot === undefined ? undefined : await readUpstreamFolders(provenanceRoot);
   let rootEntries: Dirent[];
   try {
+    if (!(await lstat(skillsDir)).isDirectory()) fail("skills", "must be a directory");
     rootEntries = await readdir(skillsDir, { withFileTypes: true });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -394,19 +419,58 @@ export async function buildCatalog(options: BuildOptions = {}): Promise<Catalog>
     if (entry.isSymbolicLink()) fail(`skills/${entry.name}`, "symbolic links are not allowed");
     if (!entry.isDirectory())
       fail(`skills/${entry.name}`, "only skill folders are allowed at this level");
-    const built = await buildSkill(entry.name, path.join(skillsDir, entry.name), limits);
+    const id = entry.name;
+    const collected = await collectSkillFiles(id, path.join(skillsDir, id), limits);
+    const built = buildSkill(id, collected);
+    if (sources && upstream && provenanceRoot !== undefined) {
+      const source = sources.get(id);
+      if (!source) fail(id, "missing sources.json entry");
+      sources.delete(id);
+      if (source.mode !== "owned") {
+        if (!upstream.delete(id)) fail(id, "missing upstream baseline");
+        const baseline = await collectSkillFiles(
+          id,
+          path.join(provenanceRoot, "upstream", id),
+          limits
+        );
+        if (digestSnapshot(baseline) !== source.baselineDigest) {
+          fail(id, "upstream baseline digest mismatch");
+        }
+        const approvedFiles = new Map(collected.map((file) => [file.relativePath, file.bytes]));
+        const baselineFiles = new Map(baseline.map((file) => [file.relativePath, file.bytes]));
+        if (!baselineFiles.has("SKILL.md")) fail(id, "upstream baseline is missing SKILL.md");
+        if (
+          source.mode === "tracked" &&
+          (approvedFiles.size !== baselineFiles.size ||
+            baseline.some((file) => {
+              const approved = approvedFiles.get(file.relativePath);
+              return approved === undefined || !bytesEqual(approved, file.bytes);
+            }))
+        )
+          fail(id, "tracked skill differs from upstream baseline");
+        for (const notice of source.notices) {
+          const original = baselineFiles.get(notice);
+          const approved = approvedFiles.get(notice);
+          if (!original?.length || !approved || !bytesEqual(original, approved)) {
+            fail(id, "license or notice is missing, empty, or changed");
+          }
+        }
+      }
+    }
     skills.push(built.skill);
     for (const [uri, text] of Object.entries(built.files)) {
       if (Object.hasOwn(files, uri)) fail(uri, "duplicate resource URI across skills");
       files[uri] = text;
     }
     totalBytes += built.bytes;
+    if (totalBytes > limits.catalogBytes) {
+      fail("skills", `catalog is ${totalBytes} bytes; limit is ${limits.catalogBytes}`);
+    }
   }
 
+  if (sources?.size) fail("sources.json", "contains entries without approved skills");
+  if (upstream?.size) fail("upstream", "contains baselines without external skills");
   if (skills.length === 0) fail("skills", "no approved skills found");
-  if (totalBytes > limits.catalogBytes) {
-    fail("skills", `catalog is ${totalBytes} bytes; limit is ${limits.catalogBytes}`);
-  }
   skills.sort((left, right) => compareStrings(left.uri, right.uri));
 
   return {
@@ -784,6 +848,7 @@ Options:
   --skills <dir>  Canonical skill root (default: skills/)
   --out <file>    Generated module path (default: generated/skills.ts)
   --check         Fail if the generated module is missing or out of date
+  --baseline-digest <dir>  Print the digest of a reviewed upstream snapshot
   --help          Show this message
 `;
 
@@ -822,12 +887,24 @@ function parseArgs(argv: readonly string[]): CliOptions {
 }
 
 async function main(): Promise<void> {
-  const options = parseArgs(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  if (args[0] === "--baseline-digest") {
+    const directory = args[1];
+    if (args.length !== 2 || !directory)
+      throw new Error("--baseline-digest requires one directory");
+    process.stdout.write(`${await digestUpstreamSnapshot(directory)}\n`);
+    return;
+  }
+  const options = parseArgs(args);
   if (options.help) {
     process.stdout.write(USAGE);
     return;
   }
-  const catalog = await buildCatalog({ skillsDir: options.skillsDir });
+  const catalog = await buildCatalog({
+    skillsDir: options.skillsDir,
+    provenanceRoot:
+      options.skillsDir === DEFAULT_SKILLS_DIR ? REPO_ROOT : path.dirname(options.skillsDir),
+  });
   const rendered = renderCatalogModule(catalog);
 
   if (options.check) {

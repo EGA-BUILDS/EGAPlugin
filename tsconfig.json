@@ -12,11 +12,18 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "paths": {
       "ega-plugin/generated-catalog": ["./src/catalog-module.d.ts"]
     }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "vitest.config.ts", "vitest.workerd.config.ts"],
+  "include": [
+    "src/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "vitest.config.ts",
+    "vitest.workerd.config.ts"
+  ],
   "exclude": ["node_modules", ".wrangler", "dist"]
 }

@@ -227,7 +227,7 @@ Every skill under `skills/<id>/` must have a validated entry in `sources.json` r
 
 - `id` (lowercase portable Agent Skills folder name, 1–64 chars, matching `SKILL.md` frontmatter `name`)
 - `mode` (`tracked`, `customized`, or `owned`)
-- For `tracked` / `customized`: `repository`, `path`, exact `commit` SHA, `license`, and preserved license/notice paths.
+- For `tracked` / `customized`: `repository`, `path`, exact `commit` SHA, `license`, preserved license/notice paths (`notices`), and a `baselineDigest` over the snapshot path and raw-byte digest pairs sorted by path. The build verifies these locally. PR review verifies correspondence to the upstream commit and permission to redistribute.
 
 ### 5.2 V1 operations
 
@@ -295,7 +295,7 @@ Use only compatibility flags verified for the pinned Worker dependencies. Provis
   pnpm test
   pnpm exec wrangler deploy --dry-run
   ```
-  _(Add `pnpm build:skills` once `scripts/build-skills.ts` is implemented in `V1-003`.)_
+  Run `pnpm build:skills` to validate provenance and generate the catalog before bundling.
 - **Production deployment (`deploy.yml`):** Manually triggered (`workflow_dispatch`) by the owner for an exact approved `main` commit SHA. Uses a narrowly scoped Cloudflare API token stored in GitHub Actions secrets and account ID in Actions variables. Verify which branch protection and deployment approval controls are enabled on the public GitHub repository (do not assume a manual workflow alone is an independent security boundary). Never auto-deploy unreviewed upstream changes.
 
 ### 7.3 Rollback & emergency withdrawal
