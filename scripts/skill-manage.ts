@@ -316,40 +316,30 @@ async function rollbackMoves(root: string, journal: TransactionJournal) {
 }
 
 /**
- * Acquires a non-blocking kernel advisory flock on `.ega-skills.mutex` that is
- * released automatically by the OS kernel if the process exits or is killed.
+ * Acquires a non-blocking kernel advisory flock on `.ega-skills.mutex` using an
+ * open file description owned directly by this process. A short-lived `flock -n 3`
+ * locks the inherited descriptor and exits, while this process retains the lock
+ * until the handle closes or the process exits/is killed.
  */
 async function withCatalogMutex<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  const holder = await new Promise<ReturnType<typeof spawn>>((resolve, reject) => {
-    const child = spawn(
-      "flock",
-      [
-        "-n",
-        mutexPath(root),
-        process.execPath,
-        "-e",
-        "process.stdin.on('end', () => process.exit(0)); process.stdin.resume(); process.stdout.write('1');",
-      ],
-      { cwd: root, stdio: ["pipe", "pipe", "pipe"] }
-    );
-    let ready = false;
-    let stderr = "";
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      if (!ready && chunk.includes("1")) {
-        ready = true;
-        resolve(child);
-      }
-    });
-    child.stderr.on("data", (chunk: string) => {
-      if (stderr.length < 4096) stderr += chunk;
-    });
-    child.on("error", (error) => {
-      if (!ready) reject(error);
-    });
-    child.on("close", (code) => {
-      if (!ready) {
+  const handle = await open(mutexPath(root), "a");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn("flock", ["-n", "3"], {
+        cwd: root,
+        stdio: ["ignore", "ignore", "pipe", handle.fd],
+      });
+      let stderr = "";
+      child.stderr?.setEncoding("utf8");
+      child.stderr?.on("data", (chunk: string) => {
+        if (stderr.length < 4096) stderr += chunk;
+      });
+      child.on("error", reject);
+      child.on("close", (code) => {
+        if (code === 0) {
+          resolve();
+          return;
+        }
         reject(
           new Error(
             code === 1
@@ -357,21 +347,11 @@ async function withCatalogMutex<T>(root: string, operation: () => Promise<T>): P
               : `Failed to acquire catalog mutex (${code ?? "signal"}): ${stderr.trim()}`
           )
         );
-      }
+      });
     });
-  });
-
-  try {
     return await operation();
   } finally {
-    await new Promise<void>((resolve) => {
-      if (holder.exitCode !== null || holder.signalCode !== null) {
-        resolve();
-        return;
-      }
-      holder.once("close", () => resolve());
-      holder.stdin?.end();
-    });
+    await handle.close();
   }
 }
 
@@ -384,17 +364,8 @@ async function recoverOrTakeoverUnlocked(root: string, takeover: boolean): Promi
     if (entries.length > 0) {
       throw new Error(`Catalog lock exists without journal: ${lock}`);
     }
-    if (takeover) {
-      await writeJournalAtomic(lock, {
-        pid: process.pid,
-        state: "staging",
-        upstreamCreated: false,
-        moves: [],
-      });
-      return true;
-    }
     await rmdir(lock);
-    return true;
+    return !takeover;
   }
   const journal = transactionJournalSchema.parse(JSON.parse(await readFile(journalFile, "utf8")));
   if (isProcessAlive(journal.pid)) {
