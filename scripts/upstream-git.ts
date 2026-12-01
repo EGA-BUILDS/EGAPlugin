@@ -158,11 +158,17 @@ async function openUpstream(directory: string, branch: string | undefined, allow
       const tags = await output("tag", "--points-at", commit);
       return tags ? tags.split("\n") : [];
     },
-    async compare(old: string, next: string, folder: string, patch = false) {
+    async compare(
+      old: string,
+      next: string,
+      folder: string,
+      patch = false,
+      maxPatchBytes = 256 * 1024
+    ) {
       const range = `${old}..${next}`;
       const spec = folder === "." ? [] : [`:(literal)${folder}`];
       const subjects = await output("log", "--format=%H %s", range, "--", ...spec);
-      const diff = await output(
+      const diffArgs = [
         "diff",
         "--no-ext-diff",
         "--no-textconv",
@@ -170,9 +176,17 @@ async function openUpstream(directory: string, branch: string | undefined, allow
         old,
         next,
         "--",
-        ...spec
-      );
-      return { range, commits: subjects ? subjects.split("\n") : [], diff };
+        ...spec,
+      ];
+      const { diff, truncated } = patch
+        ? await streamGitDiff(directory, diffArgs, allowFile, maxPatchBytes)
+        : { diff: await output(...diffArgs), truncated: false };
+      return {
+        range,
+        commits: subjects ? subjects.split("\n") : [],
+        diff,
+        diffTruncated: truncated,
+      };
     },
     async snapshot(commit: string, folder: string): Promise<Snapshot> {
       const files: Snapshot = new Map();
@@ -262,11 +276,11 @@ export async function gitDiff(cwd: string, left: string, right: string): Promise
   }
 }
 
-export async function gitDiffPreview(
+async function streamGitDiff(
   cwd: string,
-  left: string,
-  right: string,
-  maxBytes = 256 * 1024
+  args: string[],
+  allowFile: boolean,
+  maxBytes: number
 ): Promise<{ diff: string; truncated: boolean }> {
   return new Promise((resolve, reject) => {
     const child = spawn(
@@ -281,16 +295,8 @@ export async function gitDiffPreview(
         "-c",
         "protocol.https.allow=always",
         "-c",
-        "protocol.file.allow=never",
-        "diff",
-        "--no-index",
-        "--no-ext-diff",
-        "--no-textconv",
-        "--binary",
-        "--no-color",
-        "--",
-        left,
-        right,
+        `protocol.file.allow=${allowFile ? "always" : "never"}`,
+        ...args,
       ],
       { cwd, env: gitEnv, stdio: ["ignore", "pipe", "pipe"] }
     );
@@ -331,6 +337,30 @@ export async function gitDiffPreview(
       reject(new Error(`git diff failed (${code ?? signal}): ${stderr.trim()}`));
     });
   });
+}
+
+export async function gitDiffPreview(
+  cwd: string,
+  left: string,
+  right: string,
+  maxBytes = 256 * 1024
+): Promise<{ diff: string; truncated: boolean }> {
+  return streamGitDiff(
+    cwd,
+    [
+      "diff",
+      "--no-index",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--binary",
+      "--no-color",
+      "--",
+      left,
+      right,
+    ],
+    false,
+    maxBytes
+  );
 }
 
 export async function mergeText(cwd: string, base: Buffer, ours: Buffer, theirs: Buffer) {

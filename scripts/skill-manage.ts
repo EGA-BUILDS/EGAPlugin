@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import {
   cp,
   lstat,
@@ -251,8 +252,8 @@ function lockPath(root: string) {
   return path.join(root, ".ega-skills.lock");
 }
 
-function recoverLockPath(root: string) {
-  return path.join(root, ".ega-skills.recover");
+function mutexPath(root: string) {
+  return path.join(root, ".ega-skills.mutex");
 }
 
 function journalPath(dir: string) {
@@ -275,6 +276,13 @@ async function writeJournalAtomic(dir: string, journal: TransactionJournal) {
   }
   await handle.close();
   await rename(tempFile, journalPath(dir));
+}
+
+async function detachAndRemoveLock(root: string, lock: string) {
+  if (!(await pathExists(lock))) return;
+  const detached = path.join(root, `.ega-skills-release-${process.pid}-${++journalSequence}`);
+  await rename(lock, detached);
+  await rm(detached, { recursive: true, force: true });
 }
 
 async function rollbackMoves(root: string, journal: TransactionJournal) {
@@ -307,55 +315,76 @@ async function rollbackMoves(root: string, journal: TransactionJournal) {
   }
 }
 
-async function withRecoverLock<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  const gate = recoverLockPath(root);
-  try {
-    await mkdir(gate);
-  } catch (error: unknown) {
-    if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") {
-      throw new Error("Catalog recovery is already in progress", { cause: error });
-    }
-    throw error;
-  }
+/**
+ * Acquires a non-blocking kernel advisory flock on `.ega-skills.mutex` that is
+ * released automatically by the OS kernel if the process exits or is killed.
+ */
+async function withCatalogMutex<T>(root: string, operation: () => Promise<T>): Promise<T> {
+  const holder = await new Promise<ReturnType<typeof spawn>>((resolve, reject) => {
+    const child = spawn(
+      "flock",
+      [
+        "-n",
+        mutexPath(root),
+        process.execPath,
+        "-e",
+        "process.stdin.on('end', () => process.exit(0)); process.stdin.resume(); process.stdout.write('1');",
+      ],
+      { cwd: root, stdio: ["pipe", "pipe", "pipe"] }
+    );
+    let ready = false;
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      if (!ready && chunk.includes("1")) {
+        ready = true;
+        resolve(child);
+      }
+    });
+    child.stderr.on("data", (chunk: string) => {
+      if (stderr.length < 4096) stderr += chunk;
+    });
+    child.on("error", (error) => {
+      if (!ready) reject(error);
+    });
+    child.on("close", (code) => {
+      if (!ready) {
+        reject(
+          new Error(
+            code === 1
+              ? "Catalog lock is busy"
+              : `Failed to acquire catalog mutex (${code ?? "signal"}): ${stderr.trim()}`
+          )
+        );
+      }
+    });
+  });
+
   try {
     return await operation();
   } finally {
-    await rmdir(gate).catch(() => undefined);
+    await new Promise<void>((resolve) => {
+      if (holder.exitCode !== null || holder.signalCode !== null) {
+        resolve();
+        return;
+      }
+      holder.once("close", () => resolve());
+      holder.stdin?.end();
+    });
   }
 }
 
-async function recoverOrTakeover(root: string, takeover: boolean): Promise<boolean> {
-  return withRecoverLock(root, async () => {
-    const lock = lockPath(root);
-    if (!(await pathExists(lock))) return false;
-    const journalFile = journalPath(lock);
-    if (!(await pathExists(journalFile))) {
-      const entries = await readdir(lock);
-      if (entries.length > 0) {
-        throw new Error(`Catalog lock exists without journal: ${lock}`);
-      }
-      if (takeover) {
-        await writeJournalAtomic(lock, {
-          pid: process.pid,
-          state: "staging",
-          upstreamCreated: false,
-          moves: [],
-        });
-        return true;
-      }
-      await rm(lock, { recursive: true, force: true });
-      return true;
-    }
-    const journal = transactionJournalSchema.parse(JSON.parse(await readFile(journalFile, "utf8")));
-    if (isProcessAlive(journal.pid)) {
-      throw new Error(`Catalog lock is held by running process ${journal.pid}`);
-    }
-    if (journal.state === "committing") {
-      await rollbackMoves(root, journal);
+async function recoverOrTakeoverUnlocked(root: string, takeover: boolean): Promise<boolean> {
+  const lock = lockPath(root);
+  if (!(await pathExists(lock))) return false;
+  const journalFile = journalPath(lock);
+  if (!(await pathExists(journalFile))) {
+    const entries = await readdir(lock);
+    if (entries.length > 0) {
+      throw new Error(`Catalog lock exists without journal: ${lock}`);
     }
     if (takeover) {
-      await rm(path.join(lock, "stage"), { recursive: true, force: true });
-      await rm(path.join(lock, "backup"), { recursive: true, force: true });
       await writeJournalAtomic(lock, {
         pid: process.pid,
         state: "staging",
@@ -364,16 +393,36 @@ async function recoverOrTakeover(root: string, takeover: boolean): Promise<boole
       });
       return true;
     }
-    await rm(lock, { recursive: true, force: true });
+    await rmdir(lock);
     return true;
-  });
+  }
+  const journal = transactionJournalSchema.parse(JSON.parse(await readFile(journalFile, "utf8")));
+  if (isProcessAlive(journal.pid)) {
+    throw new Error(`Catalog lock is held by running process ${journal.pid}`);
+  }
+  if (journal.state === "committing") {
+    await rollbackMoves(root, journal);
+  }
+  if (takeover) {
+    await rm(path.join(lock, "stage"), { recursive: true, force: true });
+    await rm(path.join(lock, "backup"), { recursive: true, force: true });
+    await writeJournalAtomic(lock, {
+      pid: process.pid,
+      state: "staging",
+      upstreamCreated: false,
+      moves: [],
+    });
+    return true;
+  }
+  await detachAndRemoveLock(root, lock);
+  return true;
 }
 
 export async function recoverCatalog(root: string): Promise<boolean> {
-  return recoverOrTakeover(root, false);
+  return withCatalogMutex(root, () => recoverOrTakeoverUnlocked(root, false));
 }
 
-async function tryAcquireFreshLock(root: string): Promise<boolean> {
+async function initializeFreshLockUnlocked(root: string): Promise<void> {
   const lock = lockPath(root);
   const initDir = await mkdtemp(path.join(root, ".ega-skills-init-"));
   try {
@@ -384,49 +433,38 @@ async function tryAcquireFreshLock(root: string): Promise<boolean> {
       moves: [],
     });
     await rename(initDir, lock);
-    return true;
   } catch (error: unknown) {
     await rm(initDir, { recursive: true, force: true }).catch(() => undefined);
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      (error.code === "EEXIST" || error.code === "ENOTEMPTY")
-    ) {
-      return false;
-    }
     throw error;
   }
 }
 
 async function withCatalogLock<T>(root: string, operation: (lockDir: string) => Promise<T>) {
-  const lock = lockPath(root);
-  let acquired = await tryAcquireFreshLock(root);
-  if (!acquired) {
-    const tookOver = await recoverOrTakeover(root, true);
-    acquired = tookOver || (await tryAcquireFreshLock(root));
-  }
-  if (!acquired) {
-    throw new Error(`Catalog lock is busy: ${lock}`);
-  }
-  let preserveOnError = false;
-  try {
-    return await operation(lock);
-  } catch (error: unknown) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "preserveLock" in error &&
-      error.preserveLock === true
-    ) {
-      preserveOnError = true;
+  return withCatalogMutex(root, async () => {
+    const lock = lockPath(root);
+    const tookOver = await recoverOrTakeoverUnlocked(root, true);
+    if (!tookOver) {
+      await initializeFreshLockUnlocked(root);
     }
-    throw error;
-  } finally {
-    if (!preserveOnError) {
-      await rm(lock, { recursive: true, force: true });
+    let preserveOnError = false;
+    try {
+      return await operation(lock);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "preserveLock" in error &&
+        error.preserveLock === true
+      ) {
+        preserveOnError = true;
+      }
+      throw error;
+    } finally {
+      if (!preserveOnError) {
+        await detachAndRemoveLock(root, lock);
+      }
     }
-  }
+  });
 }
 
 async function publish(
@@ -533,7 +571,13 @@ export async function updateSkill(root: string, input: unknown, resolve?: Resolv
       async (upstream) => {
         const commit = await upstream.verifyCommit(options.commit ?? upstream.head);
         await upstream.verifyCommit(source.commit);
-        const comparison = await upstream.compare(source.commit, commit, source.path, dryRun);
+        const comparison = await upstream.compare(
+          source.commit,
+          commit,
+          source.path,
+          dryRun,
+          options.previewMaxBytes
+        );
         if (commit === source.commit) {
           return {
             ...comparison,
@@ -654,7 +698,7 @@ async function main() {
       [
         result.range,
         ...result.commits,
-        result.diff,
+        ...(result.diffTruncated ? ["Upstream diff (truncated):", result.diff] : [result.diff]),
         ...(result.approvedDiff
           ? [
               result.approvedDiffTruncated

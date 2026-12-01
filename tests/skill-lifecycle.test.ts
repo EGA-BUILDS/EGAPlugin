@@ -344,14 +344,17 @@ describe("catalog updates", () => {
     expect(dryRunResult).toMatchObject({
       applied: false,
       conflicts: [],
+      diffTruncated: true,
       approvedDiffTruncated: true,
     });
+    expect(dryRunResult.diff.length).toBeLessThanOrEqual(32);
     expect(dryRunResult.approvedDiff.length).toBeLessThanOrEqual(32);
     expect(await readFile(own("notes.md"), "utf8")).toBe(
       notes.replace("Local footer", "Customized footer")
     );
     expect(await updateSkill(root, { id: name, commit: next }, local)).toMatchObject({
       applied: true,
+      diffTruncated: false,
       approvedDiff: "",
       approvedDiffTruncated: false,
       conflicts: [],
