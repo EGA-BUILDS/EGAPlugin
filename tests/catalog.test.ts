@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   buildCatalog,
   CatalogBuildError,
+  parseFrontmatter,
   renderCatalogModule,
   sha256Digest,
   verifyThreeWayIntegrity,
@@ -398,24 +399,42 @@ describe("catalog build rejection cases", () => {
     await expectBuildFailure(root, /duplicate key/);
   });
 
-  it("rejects nested metadata maps instead of guessing", async () => {
-    const root = await validTree();
-    await writeFile(
-      path.join(root, "alpha", "SKILL.md"),
-      "---\nname: alpha\ndescription: x\nmetadata:\n  owner: test\n---\n",
-      "utf8"
+  it.each([
+    "metadata: scalar",
+    "metadata: { version: 2 }",
+    "metadata: { owner: test, owner: other }",
+    "metadata: { owner: &team test }",
+    "metadata: { owner: *team }",
+    "metadata: { owner: !!str test }",
+    "metadata: { owner: { team: test } }",
+    "metadata: { __proto__: test }",
+    "allowed-tools: [Read, false]",
+    "license: [MIT]",
+    "compatibility: false",
+    "owner: test\n  team: test",
+    'extra: "bad escape \\q"',
+  ])("rejects malformed or unsupported frontmatter (%s)", (extra) => {
+    expect(() => parseFrontmatter(`---\nname: alpha\ndescription: x\n${extra}\n---\n`)).toThrow(
+      CatalogBuildError
     );
-    await expectBuildFailure(root, /metadata maps/);
   });
 
-  it("rejects indented YAML instead of guessing", async () => {
+  it.each(["name: false\ndescription: x", "name: alpha\ndescription: [x]", "description: x"])(
+    "rejects an invalid or missing required field (%s)",
+    (fields) => {
+      expect(() => parseFrontmatter(`---\n${fields}\n---\n`)).toThrow(CatalogBuildError);
+    }
+  );
+
+  it("accepts a 300-character relative path and rejects a 301-character path", async () => {
     const root = await validTree();
-    await writeFile(
-      path.join(root, "alpha", "SKILL.md"),
-      "---\nname: alpha\ndescription: x\nowner: test\n  team: test\n---\n",
-      "utf8"
-    );
-    await expectBuildFailure(root, /nested YAML/);
+    const pathAtLimit = `${"a".repeat(149)}/${"b".repeat(150)}`;
+    await writeTree(root, "alpha", { [pathAtLimit]: "at limit" });
+    const catalog = await buildCatalog({ skillsDir: root });
+    expect(catalog.files[`skill://alpha/${pathAtLimit}`]).toBe("at limit");
+
+    await writeTree(root, "alpha", { [`${pathAtLimit}b`]: "over limit" });
+    await expectBuildFailure(root, /relative path exceeds 300 characters/);
   });
 
   it("rejects a frontmatter name that does not match the folder", async () => {

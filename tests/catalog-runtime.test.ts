@@ -1,12 +1,15 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { expect, it } from "vitest";
+import packageInfo from "../package.json";
 import { CATALOG } from "../generated/skills";
-import { type CatalogSkill, verifyThreeWayIntegrity } from "../scripts/build-skills";
+import { buildCatalog, type CatalogSkill, verifyThreeWayIntegrity } from "../scripts/build-skills";
 import { createStaticCatalog } from "../src/catalog";
 import { createMcpRuntime } from "../src/mcp";
 
-it("serves every canonical catalog entry and resource through the release MCP runtime", async () => {
-  const runtime = createMcpRuntime(createStaticCatalog(CATALOG));
-  async function rpc<T>(method: string, params: object = {}, legacy = false): Promise<T> {
+function client(runtime: ReturnType<typeof createMcpRuntime>) {
+  return async function rpc<T>(method: string, params: object = {}, legacy = false): Promise<T> {
     const version = legacy ? "2025-11-25" : "2026-07-28";
     const name = "uri" in params ? params.uri : "name" in params ? params.name : undefined;
     const response = await runtime.fetch(
@@ -51,13 +54,19 @@ it("serves every canonical catalog entry and resource through the release MCP ru
     expect(body.error).toBeUndefined();
     expect(body.result).toBeDefined();
     return body.result!;
-  }
+  };
+}
 
+it("serves every canonical catalog entry and resource through the release MCP runtime", async () => {
+  const rpc = client(createMcpRuntime(createStaticCatalog(CATALOG)));
   const capabilities = {
     resources: expect.any(Object),
     extensions: { "io.modelcontextprotocol/skills": expect.any(Object) },
   };
-  expect(await rpc("server/discover")).toMatchObject({ capabilities });
+  expect(await rpc("server/discover")).toMatchObject({
+    capabilities,
+    _meta: { "io.modelcontextprotocol/serverInfo": { version: packageInfo.version } },
+  });
   expect(
     await rpc(
       "initialize",
@@ -68,7 +77,11 @@ it("serves every canonical catalog entry and resource through the release MCP ru
       },
       true
     )
-  ).toMatchObject({ protocolVersion: "2025-11-25", capabilities });
+  ).toMatchObject({
+    protocolVersion: "2025-11-25",
+    capabilities,
+    serverInfo: { version: packageInfo.version },
+  });
 
   async function tool(name: string, args: object, legacy: boolean): Promise<unknown> {
     const result = await rpc<{ content: { text: string }[]; isError?: boolean }>(
@@ -142,4 +155,78 @@ it("serves every canonical catalog entry and resource through the release MCP ru
   });
   expect(report.issues).toEqual([]);
   expect(report.checked).toEqual({ skills: 7, resources: 19, bytes: 4562 });
+});
+
+it("preserves standard YAML frontmatter and boundary-length files across the MCP runtime", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "egaplugin-frontmatter-"));
+  const uri = "skill://alpha/SKILL.md";
+  const relativePath = `${"a".repeat(149)}/${"b".repeat(150)}`;
+  const fileUri = `skill://alpha/${relativePath}`;
+  const markdown = `---
+name: alpha
+description: >
+  A folded
+  description.
+license: MIT
+compatibility: |-
+  First line.
+  Second line.
+metadata:
+  owner: test
+  version: "2"
+allowed-tools: Read
+examples:
+  - one
+  - two
+---
+
+# Instructions
+`;
+  try {
+    await mkdir(path.join(root, "alpha", path.dirname(relativePath)), { recursive: true });
+    await writeFile(path.join(root, "alpha", "SKILL.md"), markdown);
+    await writeFile(path.join(root, "alpha", relativePath), "at limit");
+    const catalog = await buildCatalog({ skillsDir: root });
+    const rpc = client(createMcpRuntime(createStaticCatalog(catalog)));
+    const { skills } = await rpc<{ skills: CatalogSkill[] }>("skills/list");
+    expect(skills[0]?.frontmatter).toEqual({
+      name: "alpha",
+      description: "A folded description.\n",
+      license: "MIT",
+      compatibility: "First line.\nSecond line.",
+      metadata: { owner: "test", version: "2" },
+      "allowed-tools": "Read",
+      examples: ["one", "two"],
+    });
+    expect(await rpc("skills/get", { uri })).toEqual(expect.objectContaining({ skill: skills[0] }));
+    const resources = await Promise.all(
+      [uri, fileUri].map(async (uri) => {
+        const { contents } = await rpc<{ contents: { text: string }[] }>("resources/read", { uri });
+        expect(contents.map(({ text }) => text)).toEqual([catalog.files[uri]]);
+        return { uri, bytes: new TextEncoder().encode(contents[0]!.text) };
+      })
+    );
+    const read = await rpc<{ content: { text: string }[] }>("tools/call", {
+      name: "get_skill_file",
+      arguments: { name: "alpha", path: relativePath },
+    });
+    expect(JSON.parse(read.content[0]!.text)).toMatchObject({ uri: fileUri, text: "at limit" });
+
+    const observed = { skills, resources };
+    const report = await verifyThreeWayIntegrity({ skillsDir: root, catalog, observed });
+    expect(report.issues).toEqual([]);
+
+    const tampered = skills.map((skill) => ({
+      ...skill,
+      frontmatter: { ...skill.frontmatter, metadata: { owner: "changed", version: "2" } },
+    }));
+    const mismatch = await verifyThreeWayIntegrity({
+      skillsDir: root,
+      catalog,
+      observed: { ...observed, skills: tampered },
+    });
+    expect(mismatch.issues).toEqual([expect.objectContaining({ kind: "skill-mismatch", uri })]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

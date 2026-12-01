@@ -5,6 +5,8 @@ import {
   type SkillResourceEntry,
 } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
+import packageInfo from "../package.json" with { type: "json" };
+import { MAX_SKILL_PATH } from "./skill-format";
 import {
   DEFAULT_PAGE_SIZE,
   SKILL_URI_PREFIX,
@@ -14,13 +16,12 @@ import {
 } from "./catalog";
 
 export const SERVICE_NAME = "ega-plugin";
-export const SERVICE_VERSION = "0.1.0";
+export const SERVICE_VERSION = packageInfo.version;
 
 const MAX_SEARCH_QUERY = 120;
 const MAX_SEARCH_LIMIT = 100;
 const DEFAULT_SEARCH_LIMIT = 10;
 const MAX_SKILL_NAME = 64;
-const MAX_SKILL_PATH = 300;
 
 export interface McpRuntimeOptions {
   serverName?: string;

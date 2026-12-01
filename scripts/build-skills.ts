@@ -25,6 +25,10 @@ import { readSkillSources, readUpstreamFolders } from "./skill-sources.ts";
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import { SkillCatalogError, skillEntry } from "@modelcontextprotocol/server/ext/skills";
+import { isMap, isScalar, isSeq, parseDocument } from "yaml";
+import { MAX_SKILL_PATH, type CatalogFrontmatter } from "../src/skill-format.ts";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
@@ -56,10 +60,7 @@ export interface CatalogResource {
   readonly size: number;
 }
 
-export type CatalogFrontmatter = Readonly<Record<string, string>> & {
-  readonly name: string;
-  readonly description: string;
-};
+export type { CatalogFrontmatter } from "../src/skill-format.ts";
 
 export interface CatalogSkill {
   readonly uri: string;
@@ -93,7 +94,6 @@ export class CatalogBuildError extends Error {
 }
 
 const SKILL_ID_PATTERN = /^[\da-z]+(?:-[\da-z]+)*$/;
-const FRONTMATTER_KEY_PATTERN = /^([A-Za-z_][A-Za-z0-9_-]*):(?:[ \t]+(.*))?$/;
 const ENCODED_IN_URI_SEGMENT = /[^\w!$&'()*+,.:;=@[\]|~-]/gu;
 const TEXT_DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const TEXT_ENCODER = new TextEncoder();
@@ -177,48 +177,25 @@ function countCharacters(text: string): number {
   return count;
 }
 
-interface ScalarEntry {
-  readonly key: string;
-  readonly value: string;
-}
+const FRONTMATTER_LOCATION = "SKILL.md frontmatter";
 
-function parseQuotedDouble(raw: string, where: string): string {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "string") fail(where, "double-quoted scalar must be a string");
-    return parsed;
-  } catch {
-    return fail(where, "invalid double-quoted scalar");
+function readYamlString(node: unknown, field: string): string {
+  if (!isScalar(node) || node.anchor !== undefined || node.tag !== undefined) {
+    fail(FRONTMATTER_LOCATION, `"${field}" must be a string without anchors, aliases, or tags`);
   }
+  if (typeof node.value !== "string") fail(FRONTMATTER_LOCATION, `"${field}" must be a string`);
+  return node.value;
 }
 
-function parseQuotedSingle(raw: string, where: string): string {
-  if (!raw.endsWith("'")) fail(where, "unterminated single-quoted scalar");
-  return raw.slice(1, -1).replaceAll("''", "'");
-}
-
-function parseScalar(raw: string, where: string): string {
-  const value = raw.trim();
-  if (value.length === 0 || value.startsWith("#")) fail(where, "missing scalar value");
-  const first = value[0]!;
-  if (first === '"') return parseQuotedDouble(value, where);
-  if (first === "'") return parseQuotedSingle(value, where);
-  if (first === "[" || first === "{" || first === "|" || first === ">") {
-    fail(where, "flow collections and block scalars are not supported by the fixture builder");
+function readYamlKey(node: unknown): string {
+  const key = readYamlString(node, "mapping key");
+  if (key === "__proto__" || key === "<<") {
+    fail(FRONTMATTER_LOCATION, `unsupported mapping key "${key}"`);
   }
-  if ("&*!%@`,]}".includes(first)) {
-    fail(where, `"${first}" cannot start an unquoted scalar; quote the value`);
-  }
-  if (/^\?(?:[\t ]|$)/u.test(value)) fail(where, "complex keys are not supported");
-  return value.replace(/[ \t]+#.*$/u, "").trim();
+  return key;
 }
 
-/**
- * Parses the small YAML subset used by approved fixture skills: one top-level
- * mapping of scalar values. Nested mappings, sequences, anchors, aliases,
- * tags and block scalars fail closed instead of being interpreted differently
- * from a full YAML parser.
- */
+/** Parse YAML 1.2 data before publishing the frontmatter as JSON. */
 export function parseFrontmatter(markdown: string): CatalogFrontmatter {
   let text = markdown.replaceAll("\r\n", "\n");
   if (text.codePointAt(0) === 0xfeff) text = text.slice(1);
@@ -228,37 +205,47 @@ export function parseFrontmatter(markdown: string): CatalogFrontmatter {
   const close = /^---[\t ]*$/mu.exec(rest);
   if (close === null) fail("SKILL.md", 'frontmatter has no closing "---" line');
 
-  const yaml = rest.slice(0, close.index);
-  const entries: ScalarEntry[] = [];
-  const seen = new Set<string>();
-  const lines = yaml.split("\n");
-  if (lines.at(-1) === "") lines.pop();
-
-  for (const [index, raw] of lines.entries()) {
-    const lineNumber = index + 2;
-    const where = `SKILL.md frontmatter line ${lineNumber}`;
-    if (/^[ \t]/u.test(raw)) {
-      fail(where, "nested YAML is not supported by the fixture builder");
-    }
-    const line = raw.trimEnd();
-    if (line.length === 0 || line.startsWith("#")) continue;
-    const match = FRONTMATTER_KEY_PATTERN.exec(line);
-    if (match === null) fail(where, 'expected "key: value"');
-    const key = match[1]!;
-    if (seen.has(key)) fail(where, `duplicate key "${key}"`);
-    seen.add(key);
-    if (key === "metadata") {
-      fail(where, "metadata maps are not supported by the fixture builder");
-    }
-    entries.push({ key, value: parseScalar(match[2] ?? "", where) });
+  const doc = parseDocument(rest.slice(0, close.index));
+  const problem = doc.errors[0] ?? doc.warnings[0];
+  if (problem) {
+    const message = problem.code === "DUPLICATE_KEY" ? "duplicate key" : problem.message;
+    fail(FRONTMATTER_LOCATION, message);
+  }
+  if (doc.directives?.yaml.explicit || doc.directives?.docEnd) {
+    fail(FRONTMATTER_LOCATION, "YAML directives and document end markers are not supported");
+  }
+  if (!isMap(doc.contents) || doc.contents.anchor !== undefined || doc.contents.tag !== undefined) {
+    fail(FRONTMATTER_LOCATION, "expected an untagged mapping without anchors");
   }
 
-  const fields: Record<string, string> = {};
-  for (const entry of entries) fields[entry.key] = entry.value;
-  const name = fields["name"];
-  const description = fields["description"];
-  if (name === undefined) fail("SKILL.md frontmatter", 'missing string "name"');
-  if (description === undefined) fail("SKILL.md frontmatter", 'missing string "description"');
+  const fields: Record<string, CatalogFrontmatter[string]> = {};
+  for (const { key, value } of doc.contents.items) {
+    const field = readYamlKey(key);
+    if (field === "metadata") {
+      if (!isMap(value) || value.anchor !== undefined || value.tag !== undefined) {
+        fail(FRONTMATTER_LOCATION, '"metadata" must be a string-to-string mapping');
+      }
+      fields[field] = Object.fromEntries(
+        value.items.map(({ key, value }) => [
+          readYamlKey(key),
+          readYamlString(value, "metadata value"),
+        ])
+      );
+    } else if (
+      isSeq(value) &&
+      value.anchor === undefined &&
+      value.tag === undefined &&
+      !["name", "description", "license", "compatibility"].includes(field)
+    ) {
+      fields[field] = value.items.map((item) => readYamlString(item, field));
+    } else {
+      fields[field] = readYamlString(value, field);
+    }
+  }
+
+  const { name, description } = fields;
+  if (typeof name !== "string") fail(FRONTMATTER_LOCATION, 'missing string "name"');
+  if (typeof description !== "string") fail(FRONTMATTER_LOCATION, 'missing string "description"');
   return { ...fields, name, description };
 }
 
@@ -276,7 +263,7 @@ function validateFrontmatter(id: string, frontmatter: CatalogFrontmatter): void 
     fail(`${id}/SKILL.md`, 'frontmatter "description" must be 1-1024 characters');
   }
   const compatibility = frontmatter["compatibility"];
-  if (compatibility !== undefined) {
+  if (typeof compatibility === "string") {
     const length = countCharacters(compatibility);
     if (length === 0 || length > 500) {
       fail(`${id}/SKILL.md`, 'frontmatter "compatibility" must be 1-500 characters');
@@ -305,6 +292,9 @@ async function collectSkillFiles(
       const relativePath = parts.join("/");
       const where = `${id}/${relativePath}`;
       validateSegment(entry.name, where);
+      if (relativePath.length > MAX_SKILL_PATH) {
+        fail(where, `relative path exceeds ${MAX_SKILL_PATH} characters`);
+      }
       const fullPath = path.join(directory, entry.name);
       if (entry.isSymbolicLink()) fail(where, "symbolic links are not allowed");
       if (entry.isDirectory()) {
@@ -354,10 +344,10 @@ export async function digestUpstreamSnapshot(directory: string): Promise<string>
   return digestSnapshot(await collectSkillFiles("upstream", directory, DEFAULT_LIMITS));
 }
 
-function buildSkill(
+async function buildSkill(
   id: string,
   collected: readonly CollectedFile[]
-): { skill: CatalogSkill; files: Record<string, string>; bytes: number } {
+): Promise<{ skill: CatalogSkill; files: Record<string, string>; bytes: number }> {
   if (id.length > 64 || !SKILL_ID_PATTERN.test(id)) {
     fail(`skills/${id}`, "folder name must be 1-64 lowercase letters, digits and single hyphens");
   }
@@ -366,6 +356,17 @@ function buildSkill(
   if (manifest === undefined) fail(`${id}/SKILL.md`, "missing SKILL.md");
   const frontmatter = parseFrontmatter(manifest.text);
   validateFrontmatter(id, frontmatter);
+
+  // The pinned SDK client verifies this same frontmatter against the exact file.
+  try {
+    const sdkEntry = await skillEntry(id, { "SKILL.md": manifest.bytes });
+    if (!isDeepStrictEqual(frontmatter, sdkEntry.frontmatter)) {
+      fail(`${id}/SKILL.md`, "frontmatter differs from the MCP SDK interpretation");
+    }
+  } catch (error) {
+    if (error instanceof SkillCatalogError) fail(`${id}/SKILL.md`, error.message);
+    throw error;
+  }
 
   const resources: CatalogResource[] = [];
   const files: Record<string, string> = {};
@@ -421,7 +422,7 @@ export async function buildCatalog(options: BuildOptions = {}): Promise<Catalog>
       fail(`skills/${entry.name}`, "only skill folders are allowed at this level");
     const id = entry.name;
     const collected = await collectSkillFiles(id, path.join(skillsDir, id), limits);
-    const built = buildSkill(id, collected);
+    const built = await buildSkill(id, collected);
     if (sources && upstream && provenanceRoot !== undefined) {
       const source = sources.get(id);
       if (!source) fail(id, "missing sources.json entry");
@@ -497,10 +498,8 @@ export interface CatalogResource {
   readonly size: number;
 }
 
-export type CatalogFrontmatter = Readonly<Record<string, string>> & {
-  readonly name: string;
-  readonly description: string;
-};
+import type { CatalogFrontmatter } from "../src/skill-format.ts";
+export type { CatalogFrontmatter } from "../src/skill-format.ts";
 
 export interface CatalogSkill {
   readonly uri: string;
@@ -582,13 +581,6 @@ function issue(
   issues.push(uri === undefined ? { kind, message } : { kind, uri, message });
 }
 
-function sameFrontmatter(left: CatalogFrontmatter, right: CatalogFrontmatter): boolean {
-  const leftKeys = Object.keys(left).sort(compareStrings);
-  const rightKeys = Object.keys(right).sort(compareStrings);
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every((key, index) => key === rightKeys[index] && left[key] === right[key]);
-}
-
 function resourceMap(
   resources: readonly CatalogResource[],
   label: string,
@@ -631,7 +623,7 @@ function compareSkillEntries(
       issue(issues, "skill-missing", `${label} is missing ${expectedSkill.uri}`, expectedSkill.uri);
       continue;
     }
-    if (!sameFrontmatter(expectedSkill.frontmatter, actualSkill.frontmatter)) {
+    if (!isDeepStrictEqual(expectedSkill.frontmatter, actualSkill.frontmatter)) {
       issue(
         issues,
         "skill-mismatch",
