@@ -39,11 +39,11 @@ The same catalog backs the read-only compatibility tools `search_skills` for met
 
 ## 5. Git-based management and provenance
 
-An owned source records `id` and `mode`. A tracked or customized source additionally records `repository` (public HTTPS), `path` (repository-relative, or `.`), full `commit`, reviewed `license`, skill-relative `notices` and `baselineDigest`. Tracked distributions match their baseline byte-for-byte. Customized distributions keep local edits while preserving required notices byte-for-byte in both trees.
+An owned source records `id` and `mode`. A tracked or customized source additionally records `repository` (HTTPS on an approved public Git host: `github.com`, `gitlab.com`, `codeberg.org`, `bitbucket.org`, or `git.sr.ht`), `path` (repository-relative, or `.`), full `commit`, reviewed `license`, skill-relative `notices` and `baselineDigest`. Tracked distributions match their baseline byte-for-byte. Customized distributions keep local edits while preserving required notices byte-for-byte in both trees.
 
 Run `pnpm skills:check` for path-scoped commit ranges, subjects and GitHub compare links, removed skills, and discoveries. Watch entries take `name`, `repository`, optional `branch`, and optional `skillsRoot` defaulting to `.`. The check uses the default upstream branch for recorded skills and the configured watch branch for discovery. It does not change checked-out files.
 
-Use `pnpm skills:find-base` to compare a local copy against upstream history, `pnpm skills:import` to stage a reviewed snapshot, and `pnpm skills:update --dry-run` to inspect the exact changes before applying a reviewed SHA. Customized updates merge current approved files and the incoming snapshot against the previous baseline and report conflicts before writing. The PR establishes upstream correspondence, redistribution rights, public suitability and approval.
+Use `pnpm skills:find-base` to compare a local copy against upstream history, `pnpm skills:import` to stage a reviewed explicit commit SHA, and `pnpm skills:update --dry-run` to inspect the upstream patch, proposed approved-tree diff, merge conflicts and candidate validation before applying a reviewed explicit SHA. Customized updates merge current approved files and the incoming snapshot against the previous baseline and report conflicts before writing. The PR establishes upstream correspondence, redistribution rights, public suitability and approval.
 
 ## 6. Security and execution
 

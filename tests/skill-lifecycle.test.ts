@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildCatalog } from "../scripts/build-skills";
 import { checkUpstreams } from "../scripts/check-upstreams";
-import { findBase, importSkill, updateSkill } from "../scripts/skill-manage";
+import { findBase, importSkill, recoverCatalog, updateSkill } from "../scripts/skill-manage";
 import { readSkillSources } from "../scripts/skill-sources";
 
 const repository = "https://github.com/example/upstream.git";
@@ -165,9 +165,50 @@ describe("find-base", () => {
     await writeFile(own("SKILL.md"), instructions + "Local instructions\n");
     expect(await findBase(options, local)).toMatchObject({ commit: base, match: "closest" });
   });
+
+  it("skips unsupported revisions such as symlinks and still finds an earlier match", async () => {
+    await importExample("tracked");
+    git(
+      checkout,
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      "120000," +
+        git(checkout, "rev-parse", "HEAD:packages/example/LICENSE") +
+        ",packages/example/link"
+    );
+    git(checkout, "commit", "-m", "Add symlink");
+    git(checkout, "push", "--quiet", bare, "main");
+    const badHead = git(checkout, "rev-parse", "HEAD");
+    const result = await findBase(
+      { local: path.dirname(own("SKILL.md")), repo: repository, path: skill, branch: "main" },
+      local
+    );
+    expect(result).toMatchObject({
+      commit: base,
+      match: "exact-tree",
+      skipped: [{ commit: badHead, reason: expect.stringContaining("Unsupported upstream tree") }],
+    });
+  });
 });
 
 describe("catalog import", () => {
+  it("requires an explicit commit SHA for import", async () => {
+    await expect(
+      importSkill(
+        root,
+        {
+          id: name,
+          repo: repository,
+          path: skill,
+          mode: "tracked",
+          license: "MIT",
+          notices: ["LICENSE"],
+        },
+        local
+      )
+    ).rejects.toThrow();
+  });
   it.each(["tracked", "customized"] as const)(
     "imports a %s skill at the selected SHA",
     async (mode) => {
@@ -235,6 +276,13 @@ describe("catalog import", () => {
 });
 
 describe("catalog updates", () => {
+  it("requires an explicit commit SHA when applying an update", async () => {
+    await importExample("tracked");
+    await writeFile(remoteFile("SKILL.md"), instructions + "Updated.\n");
+    commit("Update tracked instructions");
+    await expect(updateSkill(root, { id: name }, local)).rejects.toThrow("Explicit --commit SHA");
+  });
+
   it("dry-runs a tracked update and then replaces both trees and provenance", async () => {
     await importExample("tracked");
     await writeFile(remoteFile("SKILL.md"), instructions + "Updated.\n");
@@ -245,6 +293,7 @@ describe("catalog updates", () => {
       range: `${base}..${next}`,
       commits: [`${next} Update tracked instructions`],
       diff: expect.stringContaining("+Updated."),
+      approvedDiff: expect.stringContaining("+Updated."),
       applied: false,
     });
     expect(await sources()).toBe(before);
@@ -259,13 +308,22 @@ describe("catalog updates", () => {
     expect((await readSkillSources(root)).get(name)).toMatchObject({ commit: next });
   });
 
-  it("three-way merges non-overlapping edits and advances the baseline", async () => {
+  it("three-way merges non-overlapping edits in dry-run and apply and advances the baseline", async () => {
     await importExample("customized");
     await writeFile(own("notes.md"), notes.replace("Local footer", "Customized footer"));
     const upstream = notes.replace("Upstream heading", "Updated heading");
     await writeFile(remoteFile("notes.md"), upstream);
     const next = commit("Update heading");
-    expect(await updateSkill(root, { id: name }, local)).toMatchObject({
+    const dryRunResult = await updateSkill(root, { id: name, "dry-run": true }, local);
+    expect(dryRunResult).toMatchObject({
+      applied: false,
+      conflicts: [],
+      approvedDiff: expect.stringContaining("+Updated heading"),
+    });
+    expect(await readFile(own("notes.md"), "utf8")).toBe(
+      notes.replace("Local footer", "Customized footer")
+    );
+    expect(await updateSkill(root, { id: name, commit: next }, local)).toMatchObject({
       applied: true,
       conflicts: [],
     });
@@ -276,7 +334,7 @@ describe("catalog updates", () => {
     expect((await readSkillSources(root)).get(name)).toMatchObject({ commit: next });
   });
 
-  it("reports conflicting edits and deletes without changing either tree or provenance", async () => {
+  it("reports conflicting edits and deletes in both dry-run and apply without mutating catalog", async () => {
     await importExample("customized");
     const edited = notes.replace("Upstream heading", "Customized heading");
     await writeFile(own("notes.md"), edited);
@@ -286,14 +344,65 @@ describe("catalog updates", () => {
       notes.replace("Upstream heading", "Different upstream heading")
     );
     await rm(remoteFile("extra.md"));
-    commit("Edit notes and remove extra");
+    const next = commit("Edit notes and remove extra");
     const before = await sources();
-    expect(await updateSkill(root, { id: name }, local)).toMatchObject({
-      applied: false,
-      conflicts: ["extra.md", "notes.md"],
-    });
+    for (const input of [
+      { id: name, "dry-run": true },
+      { id: name, commit: next },
+    ]) {
+      expect(await updateSkill(root, input, local)).toMatchObject({
+        applied: false,
+        conflicts: ["extra.md", "notes.md"],
+      });
+    }
     expect(await sources()).toBe(before);
     expect(await readFile(own("notes.md"), "utf8")).toBe(edited);
     expect(await readFile(baseline("notes.md"), "utf8")).toBe(notes);
+  });
+
+  it("recovers an interrupted publish before the next write and preserves backups on rollback error", async () => {
+    await importExample("tracked");
+    const lockDir = path.join(root, ".ega-skills.lock");
+    const backupDir = path.join(lockDir, "backup");
+    const stageDir = path.join(lockDir, "stage");
+    await mkdir(backupDir, { recursive: true });
+    await mkdir(stageDir, { recursive: true });
+    const skillDest = path.join(root, "skills", name);
+    const skillBackup = path.join(backupDir, "0");
+    await rename(skillDest, skillBackup);
+    await mkdir(skillDest, { recursive: true });
+    await writeFile(own("SKILL.md"), "interrupted partial write\n");
+    await writeFile(
+      path.join(lockDir, "journal.json"),
+      JSON.stringify({
+        pid: 999999999,
+        state: "committing",
+        upstreamCreated: false,
+        moves: [
+          {
+            staged: path.join(stageDir, "skills", name),
+            destination: skillDest,
+            backup: skillBackup,
+            hadExisting: true,
+          },
+        ],
+      })
+    );
+
+    const skillsDir = path.join(root, "skills");
+    await chmod(skillsDir, 0o500);
+    try {
+      await expect(recoverCatalog(root)).rejects.toThrow();
+      expect(await readFile(path.join(skillBackup, "SKILL.md"), "utf8")).toBe(instructions);
+    } finally {
+      await chmod(skillsDir, 0o700);
+    }
+
+    await writeFile(remoteFile("SKILL.md"), instructions + "Recovered update.\n");
+    const next = commit("Update after crash");
+    expect(await updateSkill(root, { id: name, commit: next }, local)).toMatchObject({
+      applied: true,
+    });
+    expect(await readFile(own("SKILL.md"), "utf8")).toBe(instructions + "Recovered update.\n");
   });
 });

@@ -121,7 +121,7 @@ it("serves every canonical catalog entry and resource through the release MCP ru
       resourceTemplates: expect.any(Array),
     });
     expect(await tool("search_skills", { limit: 10 }, legacy)).toEqual({
-      skills: skills.map(({ uri, frontmatter: { name, description } }) => ({
+      skills: skills.slice(0, 10).map(({ uri, frontmatter: { name, description } }) => ({
         uri,
         name,
         description,

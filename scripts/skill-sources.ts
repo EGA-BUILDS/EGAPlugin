@@ -15,17 +15,26 @@ export const relativePath = z
         (segment) => segment.length > 0 && !segment.startsWith(".") && !/[\\\p{Cc}]/u.test(segment)
       )
   );
+export const APPROVED_PUBLIC_GIT_HOSTS = new Set([
+  "github.com",
+  "gitlab.com",
+  "codeberg.org",
+  "bitbucket.org",
+  "git.sr.ht",
+]);
+
 export const repositoryUrl = z
   .string()
   .regex(/^https:\/\/[a-z0-9.-]+\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)+$/iu)
-  .refine(
-    (value) =>
-      URL.canParse(value) &&
-      value
-        .split("/")
-        .slice(3)
-        .every((segment) => segment !== "." && segment !== "..")
-  );
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    if (url.port !== "" || !APPROVED_PUBLIC_GIT_HOSTS.has(url.hostname.toLowerCase())) return false;
+    return value
+      .split("/")
+      .slice(3)
+      .every((segment) => segment !== "." && segment !== "..");
+  });
 export const skillPath = z.union([z.literal("."), relativePath]);
 export const commitId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u);
 export const licenseId = z

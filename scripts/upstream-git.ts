@@ -20,12 +20,21 @@ export type Snapshot = Map<string, Buffer>;
 export type ResolveRepository = (repository: string) => string;
 const remote: ResolveRepository = (repository) => repository;
 
+export class UnsupportedSnapshotError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnsupportedSnapshotError";
+  }
+}
+
 async function git(cwd: string, args: string[], allowFile = false): Promise<Buffer> {
   const { stdout } = await exec(
     "git",
     [
       "-c",
       "core.hooksPath=/dev/null",
+      "-c",
+      "http.followRedirects=false",
       "-c",
       "protocol.allow=never",
       "-c",
@@ -172,7 +181,9 @@ async function openUpstream(directory: string, branch: string | undefined, allow
           !relativePath.safeParse(match[3]).success ||
           match[3].includes("\uFFFD")
         )
-          throw new Error(`Unsupported upstream tree entry: ${JSON.stringify(record)}`);
+          throw new UnsupportedSnapshotError(
+            `Unsupported upstream tree entry: ${JSON.stringify(record)}`
+          );
         const size = Number(match[2]);
         bytes += size;
         if (
@@ -180,10 +191,11 @@ async function openUpstream(directory: string, branch: string | undefined, allow
           bytes > DEFAULT_LIMITS.skillBytes ||
           files.size >= DEFAULT_LIMITS.skillFiles
         )
-          throw new Error("Upstream snapshot exceeds catalog limits");
+          throw new UnsupportedSnapshotError("Upstream snapshot exceeds catalog limits");
         files.set(match[3], await git(directory, ["cat-file", "blob", match[1]]));
       }
-      if (!files.has("SKILL.md")) throw new Error(`No SKILL.md at ${folder} in ${commit}`);
+      if (!files.has("SKILL.md"))
+        throw new UnsupportedSnapshotError(`No SKILL.md at ${folder} in ${commit}`);
       return files;
     },
   };
@@ -214,7 +226,12 @@ export async function writeSnapshot(directory: string, snapshot: Snapshot) {
   }
 }
 
-export async function gitDiff(cwd: string, left: string, right: string): Promise<string> {
+export async function gitDiff(
+  cwd: string,
+  left: string,
+  right: string,
+  patch = false
+): Promise<string> {
   try {
     return (
       await git(cwd, [
@@ -222,7 +239,7 @@ export async function gitDiff(cwd: string, left: string, right: string): Promise
         "--no-index",
         "--no-ext-diff",
         "--no-textconv",
-        "--numstat",
+        ...(patch ? ["--binary", "--no-color"] : ["--numstat"]),
         "--",
         left,
         right,

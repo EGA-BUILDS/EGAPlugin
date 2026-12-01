@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Reviewed main commit SHA, or main
-        default: main
+        description: Reviewed 40-character main commit SHA
+        required: true
         type: string
 
 permissions:
@@ -28,11 +28,8 @@ jobs:
 
       - name: Select reviewed main revision
         env:
-          RELEASE_REF: ${{ inputs.ref || 'main' }}
+          RELEASE_REF: ${{ inputs.ref }}
         run: |
-          if [[ "$RELEASE_REF" == main ]]; then
-            RELEASE_REF="$(git rev-parse HEAD)"
-          fi
           [[ "$RELEASE_REF" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$RELEASE_REF" HEAD
           git checkout --detach "$RELEASE_REF"
