@@ -6,13 +6,11 @@
 //   legacy  — 2025-11-25 and older: initialize handshake + tools/resources
 //
 // It talks raw JSON-RPC over Streamable HTTP so SDK conveniences cannot hide
-// header, era, envelope, digest, pagination, or auth defects. It reads only the
+// header, era, envelope, digest, pagination, or Origin defects. It reads only the
 // endpoint you give it, never writes, and prints no credentials.
 //
 // Usage:
 //   node scripts/acceptance/mcp-suite.mjs --url http://127.0.0.1:8787/mcp
-//   node scripts/acceptance/mcp-suite.mjs --url https://host/mcp --token-env MCP_TOKEN
-//   node scripts/acceptance/mcp-suite.mjs --url ... --require-auth --json-out report.json
 //
 // Exit: 0 all required checks pass; 1 any failure; 2 required coverage skipped.
 
@@ -30,8 +28,6 @@ const FALLBACK_TOOLS = ["get_skill", "get_skill_file", "search_skills"];
 function parseArgs(argv) {
   const options = {
     url: "",
-    token: "",
-    tokenEnv: "",
     requireAuth: false,
     modernOnly: false,
     legacyOnly: false,
@@ -49,15 +45,6 @@ function parseArgs(argv) {
     switch (arg) {
       case "--url":
         options.url = next();
-        break;
-      case "--token":
-        options.token = next();
-        break;
-      case "--token-env":
-        options.tokenEnv = next();
-        break;
-      case "--require-auth":
-        options.requireAuth = true;
         break;
       case "--modern-only":
         options.modernOnly = true;
@@ -83,7 +70,6 @@ function parseArgs(argv) {
         throw new Error(`unknown argument: ${arg}`);
     }
   }
-  if (options.tokenEnv) options.token = process.env[options.tokenEnv] ?? "";
   if (!options.url) throw new Error("--url is required");
   if (options.modernOnly && options.legacyOnly)
     throw new Error("choose modern or legacy, not both");
@@ -94,9 +80,6 @@ function printHelp() {
   console.log(`EGAPlugin MCP acceptance suite
 
   --url <url>            MCP endpoint, e.g. https://host/mcp (required)
-  --token <token>        Bearer token (prefer --token-env)
-  --token-env <name>     Read bearer token from this environment variable
-  --require-auth         Treat auth/security coverage as required
   --modern-only          Skip legacy-era checks
   --legacy-only          Skip modern-era checks
   --timeout <seconds>    Per-request timeout (default 15)
@@ -188,9 +171,8 @@ function parseSse(text) {
 }
 
 class McpClient {
-  constructor({ url, token, timeoutMs }) {
+  constructor({ url, timeoutMs }) {
     this.url = url;
-    this.token = token;
     this.timeoutMs = timeoutMs;
     this.nextId = 1;
   }
@@ -225,7 +207,6 @@ class McpClient {
     const headers = {
       "content-type": "application/json",
       accept: "application/json, text/event-stream",
-      ...(this.token ? { authorization: `Bearer ${this.token}` } : {}),
       ...(modern
         ? {
             "mcp-protocol-version": MODERN_VERSION,
@@ -394,7 +375,6 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   const client = new McpClient({
     url: options.url,
-    token: options.token,
     timeoutMs: options.timeoutMs,
   });
   const report = {
@@ -402,8 +382,6 @@ async function main() {
     version: "1.0.0",
     startedAt: new Date().toISOString(),
     target: options.url,
-    authMode: options.token ? "bearer" : "none",
-    requiredAuth: options.requireAuth,
     modernVersion: MODERN_VERSION,
     legacyVersion: LEGACY_VERSION,
     results,
@@ -411,12 +389,11 @@ async function main() {
 
   console.log(`EGAPlugin MCP acceptance`);
   console.log(`target: ${options.url}`);
-  console.log(`auth: ${options.token ? "bearer provided" : "none provided"}`);
   console.log("");
 
   const state = { catalog: [], modern: !options.legacyOnly, legacy: !options.modernOnly };
 
-  // ------------------------------------------------------------ auth / handshake
+  // ------------------------------------------------------------ handshake
 
   if (state.modern) {
     area("modern");
@@ -436,21 +413,6 @@ async function main() {
 
   area("robustness");
   await runRobustness(client, state, options);
-
-  if (options.requireAuth || options.token) {
-    area("auth");
-    await runAuth(client, options);
-  } else {
-    area("auth");
-    await check(
-      "AUTH-01",
-      "unauthenticated challenge and metadata",
-      { optional: true },
-      async () => {
-        throw skip("no token supplied and --require-auth not set");
-      }
-    );
-  }
 
   // ------------------------------------------------------------------- summary
 
@@ -904,13 +866,16 @@ async function runModern(client, state) {
 
   await check(
     "MOD-16",
-    "authenticated responses are private and never public-cacheable",
+    "anonymous catalog responses carry no-store",
     { era: "modern" },
     async () => {
       const { headers } = await client.request("skills/list", {}, { modern: true });
       const cacheControl = (headers.get("cache-control") ?? "").toLowerCase();
-      assert(cacheControl.includes("no-store"), `cache-control is "${cacheControl}"`);
-      assert(!cacheControl.includes("public"), `cache-control is public: "${cacheControl}"`);
+      assert(cacheControl === "no-store", `cache-control is "${cacheControl}"`);
+      assert(
+        !headers.has("www-authenticate"),
+        "public catalog returned an authorization challenge"
+      );
       return cacheControl;
     }
   );
@@ -1136,8 +1101,11 @@ async function runLegacy(client, state) {
     async () => {
       const { headers } = await client.request("tools/list", {}, { modern: false });
       const cacheControl = (headers.get("cache-control") ?? "").toLowerCase();
-      assert(cacheControl.includes("no-store"), `cache-control is "${cacheControl}"`);
-      assert(!cacheControl.includes("public"), `cache-control is public: "${cacheControl}"`);
+      assert(cacheControl === "no-store", `cache-control is "${cacheControl}"`);
+      assert(
+        !headers.has("www-authenticate"),
+        "public catalog returned an authorization challenge"
+      );
       return cacheControl;
     }
   );
@@ -1346,7 +1314,6 @@ async function runRobustness(client, state, options) {
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
-          ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
           ...(state.catalog.length
             ? { "mcp-protocol-version": MODERN_VERSION, "mcp-method": "skills/list" }
             : {}),
@@ -1373,7 +1340,6 @@ async function runRobustness(client, state, options) {
         headers: {
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
-          ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
           "mcp-protocol-version": "1900-01-01",
           "mcp-method": "server/discover",
         },
@@ -1461,79 +1427,6 @@ async function runRobustness(client, state, options) {
       return `${variants.length} malformed cursors rejected`;
     }
   );
-}
-
-async function runAuth(client, options) {
-  await check("AUTH-01", "unauthenticated /mcp returns a Bearer challenge", {}, async () => {
-    const anonymous = new McpClient({ url: options.url, token: "", timeoutMs: options.timeoutMs });
-    const response = await anonymous.rpc("skills/list", {}, { modern: true });
-    assert(
-      response.status === 401,
-      `expected 401 without a token, got ${response.status}`,
-      truncate(response.raw, 300)
-    );
-    const challenge = response.headers.get("www-authenticate") ?? "";
-    assert(/^Bearer/i.test(challenge), `WWW-Authenticate is "${challenge}"`);
-    assert(
-      challenge.includes("resource_metadata="),
-      `challenge lacks resource_metadata: "${challenge}"`
-    );
-    assert(!/skill:\/\//.test(response.raw), "401 body leaked catalog data");
-    const prmUrl = /resource_metadata="([^"]+)"/.exec(challenge)?.[1];
-    if (prmUrl) {
-      const prm = await fetch(prmUrl, { redirect: "manual" });
-      assert(prm.status === 200, `protected-resource metadata returned ${prm.status}`);
-      const metadata = await prm.json();
-      assert(
-        typeof metadata.resource === "string" && metadata.resource.endsWith("/mcp"),
-        `PRM resource is ${metadata.resource}`
-      );
-      assert(
-        Array.isArray(metadata.scopes_supported) && metadata.scopes_supported.length > 0,
-        "PRM lacks scopes_supported"
-      );
-      return `401 + ${prmUrl} (${metadata.scopes_supported.join(",")})`;
-    }
-    return "401 challenge present (resource_metadata URL absent)";
-  });
-
-  await check("AUTH-02", "root protected-resource metadata is not served", {}, async () => {
-    const origin = new URL(options.url).origin;
-    const root = await fetch(`${origin}/.well-known/oauth-protected-resource`, {
-      redirect: "manual",
-    });
-    assert(root.status === 404, `root PRM returned ${root.status}, expected 404`);
-    return "404 at origin root";
-  });
-
-  await check("AUTH-03", "authorization-server metadata is discoverable", {}, async () => {
-    const origin = new URL(options.url).origin;
-    const response = await fetch(`${origin}/.well-known/oauth-authorization-server`, {
-      redirect: "manual",
-    });
-    if (response.status === 404)
-      throw skip("authorization server metadata not exposed by this endpoint");
-    assert(response.status === 200, `authorization metadata returned ${response.status}`);
-    const metadata = await response.json();
-    assert(metadata.authorization_endpoint, "authorization_endpoint missing");
-    assert(metadata.token_endpoint, "token_endpoint missing");
-    return `issuer=${metadata.issuer ?? "unset"}`;
-  });
-
-  await check("AUTH-04", "wrong bearer token is rejected without catalog leakage", {}, async () => {
-    const wrong = new McpClient({
-      url: options.url,
-      token: `${options.token || "invalid"}-wrong`,
-      timeoutMs: options.timeoutMs,
-    });
-    const response = await wrong.rpc("skills/list", {}, { modern: true });
-    assert(
-      response.status === 401 || response.status === 403,
-      `wrong token got HTTP ${response.status}`
-    );
-    assert(!/skill:\/\//.test(response.raw), "wrong-token body leaked catalog data");
-    return `HTTP ${response.status}, no catalog bytes`;
-  });
 }
 
 function toolJson(result) {

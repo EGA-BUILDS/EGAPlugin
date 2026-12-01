@@ -11,7 +11,4 @@
   "alias": {
     "ega-plugin/generated-catalog": "./generated/skills.ts",
   },
-  // Local development and tests use Miniflare's local KV storage. Provision the
-  // real namespace only during authorized V1-004 production acceptance.
-  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "00000000000000000000000000000000" }],
 }

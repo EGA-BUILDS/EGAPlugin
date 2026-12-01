@@ -22,3 +22,7 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local catalog transactions
+.ega-skills-*/
+.ega-skills.lock/

@@ -15,7 +15,7 @@ import {
 } from "../scripts/build-skills";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CANONICAL_SKILLS = path.join(REPO_ROOT, "skills");
+const CANONICAL_SKILLS = path.join(REPO_ROOT, "tests", "fixtures", "skills");
 const ENCODER = new TextEncoder();
 const TEMP_DIRS: string[] = [];
 

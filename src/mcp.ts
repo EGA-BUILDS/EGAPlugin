@@ -6,14 +6,14 @@ import {
 } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 import packageInfo from "../package.json" with { type: "json" };
-import { MAX_SKILL_PATH } from "./skill-format";
+import { MAX_SKILL_PATH } from "./skill-format.ts";
 import {
   DEFAULT_PAGE_SIZE,
   SKILL_URI_PREFIX,
   createSkillSource,
   sortSkills,
   type RuntimeCatalog,
-} from "./catalog";
+} from "./catalog.ts";
 
 export const SERVICE_NAME = "ega-plugin";
 export const SERVICE_VERSION = packageInfo.version;
