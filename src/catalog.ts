@@ -1,5 +1,6 @@
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import type { Skill, SkillReadResult, SkillSource } from "@modelcontextprotocol/server/ext/skills";
+import type { CatalogFrontmatter } from "./skill-format";
 
 /** Every served resource URI starts with this prefix. */
 export const SKILL_URI_PREFIX = "skill://";
@@ -18,11 +19,7 @@ export interface CatalogResource {
 /** One generated skill entry, structurally compatible with the SDK `Skill`. */
 export interface CatalogSkill {
   readonly uri: string;
-  readonly frontmatter: {
-    readonly name: string;
-    readonly description: string;
-    readonly [field: string]: unknown;
-  };
+  readonly frontmatter: CatalogFrontmatter;
   readonly resources: readonly CatalogResource[];
 }
 
@@ -54,7 +51,7 @@ export function createStaticCatalog(generated: GeneratedCatalog): RuntimeCatalog
   return {
     skills: generated.skills.map((skill) => ({
       uri: skill.uri,
-      frontmatter: { ...skill.frontmatter },
+      frontmatter: structuredClone(skill.frontmatter),
       resources: skill.resources.map(({ uri, digest, size }) => ({ uri, digest, size })),
     })),
     read(uri) {
