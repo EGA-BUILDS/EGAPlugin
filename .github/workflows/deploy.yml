@@ -31,6 +31,7 @@ jobs:
           RELEASE_REF: ${{ inputs.ref }}
         run: |
           [[ "$RELEASE_REF" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git cat-file -t "$RELEASE_REF")" == "commit" ]]
           git merge-base --is-ancestor "$RELEASE_REF" HEAD
           git checkout --detach "$RELEASE_REF"
 

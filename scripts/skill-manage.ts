@@ -1,4 +1,16 @@
-import { cp, lstat, mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+import {
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -16,6 +28,7 @@ import {
 } from "./skill-sources.ts";
 import {
   gitDiff,
+  gitDiffPreview,
   mergeText,
   readSnapshot,
   UnsupportedSnapshotError,
@@ -47,6 +60,7 @@ const updateOptions = z.strictObject({
   id: skillId,
   commit: commitId.optional(),
   "dry-run": z.boolean().optional(),
+  previewMaxBytes: z.number().int().positive().optional(),
 });
 
 const transactionJournalSchema = z.strictObject({
@@ -101,7 +115,12 @@ export async function findBase(input: unknown, resolve?: ResolveRepository) {
         let best: { commit: string; score: number; match: string } | undefined;
         const skipped: { commit: string; reason: string }[] = [];
         for (const commit of await upstream.commits(options.path)) {
-          if (!(await upstream.matches(commit, options.path))) continue;
+          const entryState = await upstream.skillEntryState(commit, options.path);
+          if (entryState === "absent") continue;
+          if (entryState === "unsupported") {
+            skipped.push({ commit, reason: "Unsupported SKILL.md tree entry" });
+            continue;
+          }
           let tree: Snapshot;
           try {
             tree = await upstream.snapshot(commit, options.path);
@@ -136,7 +155,12 @@ export async function findBase(input: unknown, resolve?: ResolveRepository) {
             best = { commit, score, match: sameInstructions ? "exact-skill" : "closest" };
           }
         }
-        if (!best) throw new Error(`No matching skill history at ${options.path}`);
+        if (!best) {
+          const detail = skipped.length
+            ? `\nSkipped unsupported revisions:\n${skipped.map(({ commit, reason }) => `- ${commit}: ${reason}`).join("\n")}`
+            : "";
+          throw new Error(`No matching skill history at ${options.path}${detail}`);
+        }
         return {
           ...best,
           skipped,
@@ -220,22 +244,37 @@ async function stageCandidate(
     JSON.stringify([...entries.values()], null, 2) + "\n"
   );
   await buildCatalog({ skillsDir: stagedSkills, provenanceRoot: stage });
-  const approvedDiff = exists
-    ? await gitDiff(root, path.join(root, approvedPath), path.join(stage, approvedPath), true)
-    : "";
-  return { upstreamExists, approvedPath, baselinePath, approvedDiff };
+  return { upstreamExists, approvedPath, baselinePath };
 }
 
 function lockPath(root: string) {
   return path.join(root, ".ega-skills.lock");
 }
 
-function journalPath(root: string) {
-  return path.join(lockPath(root), "journal.json");
+function recoverLockPath(root: string) {
+  return path.join(root, ".ega-skills.recover");
 }
 
-async function writeJournal(root: string, journal: TransactionJournal) {
-  await writeFile(journalPath(root), JSON.stringify(journal, null, 2) + "\n");
+function journalPath(dir: string) {
+  return path.join(dir, "journal.json");
+}
+
+let journalSequence = 0;
+
+async function writeJournalAtomic(dir: string, journal: TransactionJournal) {
+  const tempFile = path.join(dir, `journal.tmp.${process.pid}.${++journalSequence}`);
+  const payload = JSON.stringify(journal, null, 2) + "\n";
+  const handle = await open(tempFile, "wx");
+  try {
+    await handle.writeFile(payload, "utf8");
+    await handle.sync();
+  } catch (error: unknown) {
+    await handle.close().catch(() => undefined);
+    await rm(tempFile, { force: true }).catch(() => undefined);
+    throw error;
+  }
+  await handle.close();
+  await rename(tempFile, journalPath(dir));
 }
 
 async function rollbackMoves(root: string, journal: TransactionJournal) {
@@ -268,43 +307,110 @@ async function rollbackMoves(root: string, journal: TransactionJournal) {
   }
 }
 
-export async function recoverCatalog(root: string): Promise<boolean> {
-  const lock = lockPath(root);
-  if (!(await pathExists(lock))) return false;
-  const journalFile = journalPath(root);
-  if (!(await pathExists(journalFile))) {
-    throw new Error(`Catalog lock exists without journal: ${lock}`);
+async function withRecoverLock<T>(root: string, operation: () => Promise<T>): Promise<T> {
+  const gate = recoverLockPath(root);
+  try {
+    await mkdir(gate);
+  } catch (error: unknown) {
+    if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") {
+      throw new Error("Catalog recovery is already in progress", { cause: error });
+    }
+    throw error;
   }
-  const journal = transactionJournalSchema.parse(JSON.parse(await readFile(journalFile, "utf8")));
-  if (isProcessAlive(journal.pid)) {
-    throw new Error(`Catalog lock is held by running process ${journal.pid}`);
+  try {
+    return await operation();
+  } finally {
+    await rmdir(gate).catch(() => undefined);
   }
-  if (journal.state === "committing") {
-    await rollbackMoves(root, journal);
-  }
-  await rm(lock, { recursive: true, force: true });
-  return true;
 }
 
-async function withCatalogLock<T>(root: string, operation: (lockDir: string) => Promise<T>) {
-  const lock = lockPath(root);
-  try {
-    await mkdir(lock);
-  } catch (error: unknown) {
-    if (!(error && typeof error === "object" && "code" in error && error.code === "EEXIST")) {
-      throw error;
+async function recoverOrTakeover(root: string, takeover: boolean): Promise<boolean> {
+  return withRecoverLock(root, async () => {
+    const lock = lockPath(root);
+    if (!(await pathExists(lock))) return false;
+    const journalFile = journalPath(lock);
+    if (!(await pathExists(journalFile))) {
+      const entries = await readdir(lock);
+      if (entries.length > 0) {
+        throw new Error(`Catalog lock exists without journal: ${lock}`);
+      }
+      if (takeover) {
+        await writeJournalAtomic(lock, {
+          pid: process.pid,
+          state: "staging",
+          upstreamCreated: false,
+          moves: [],
+        });
+        return true;
+      }
+      await rm(lock, { recursive: true, force: true });
+      return true;
     }
-    await recoverCatalog(root);
-    await mkdir(lock);
-  }
-  let preserveOnError = false;
+    const journal = transactionJournalSchema.parse(JSON.parse(await readFile(journalFile, "utf8")));
+    if (isProcessAlive(journal.pid)) {
+      throw new Error(`Catalog lock is held by running process ${journal.pid}`);
+    }
+    if (journal.state === "committing") {
+      await rollbackMoves(root, journal);
+    }
+    if (takeover) {
+      await rm(path.join(lock, "stage"), { recursive: true, force: true });
+      await rm(path.join(lock, "backup"), { recursive: true, force: true });
+      await writeJournalAtomic(lock, {
+        pid: process.pid,
+        state: "staging",
+        upstreamCreated: false,
+        moves: [],
+      });
+      return true;
+    }
+    await rm(lock, { recursive: true, force: true });
+    return true;
+  });
+}
+
+export async function recoverCatalog(root: string): Promise<boolean> {
+  return recoverOrTakeover(root, false);
+}
+
+async function tryAcquireFreshLock(root: string): Promise<boolean> {
+  const lock = lockPath(root);
+  const initDir = await mkdtemp(path.join(root, ".ega-skills-init-"));
   try {
-    await writeJournal(root, {
+    await writeJournalAtomic(initDir, {
       pid: process.pid,
       state: "staging",
       upstreamCreated: false,
       moves: [],
     });
+    await rename(initDir, lock);
+    return true;
+  } catch (error: unknown) {
+    await rm(initDir, { recursive: true, force: true }).catch(() => undefined);
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error.code === "EEXIST" || error.code === "ENOTEMPTY")
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function withCatalogLock<T>(root: string, operation: (lockDir: string) => Promise<T>) {
+  const lock = lockPath(root);
+  let acquired = await tryAcquireFreshLock(root);
+  if (!acquired) {
+    const tookOver = await recoverOrTakeover(root, true);
+    acquired = tookOver || (await tryAcquireFreshLock(root));
+  }
+  if (!acquired) {
+    throw new Error(`Catalog lock is busy: ${lock}`);
+  }
+  let preserveOnError = false;
+  try {
     return await operation(lock);
   } catch (error: unknown) {
     if (
@@ -335,7 +441,7 @@ async function publish(
   const backup = path.join(lockDir, "backup");
   await mkdir(stage);
   await mkdir(backup);
-  const { upstreamExists, approvedPath, baselinePath, approvedDiff } = await stageCandidate(
+  const { upstreamExists, approvedPath, baselinePath } = await stageCandidate(
     root,
     stage,
     source,
@@ -355,7 +461,7 @@ async function publish(
     upstreamCreated: !upstreamExists,
     moves,
   };
-  await writeJournal(root, journal);
+  await writeJournalAtomic(lockDir, journal);
   if (!upstreamExists) await mkdir(path.join(root, "upstream"));
   try {
     for (const move of moves) {
@@ -364,8 +470,7 @@ async function publish(
       }
       await rename(move.staged, move.destination);
     }
-    await writeJournal(root, { ...journal, state: "committed" });
-    return { approvedDiff };
+    await writeJournalAtomic(lockDir, { ...journal, state: "committed" });
   } catch (publishError: unknown) {
     try {
       await rollbackMoves(root, journal);
@@ -428,9 +533,15 @@ export async function updateSkill(root: string, input: unknown, resolve?: Resolv
       async (upstream) => {
         const commit = await upstream.verifyCommit(options.commit ?? upstream.head);
         await upstream.verifyCommit(source.commit);
-        const comparison = await upstream.compare(source.commit, commit, source.path, true);
+        const comparison = await upstream.compare(source.commit, commit, source.path, dryRun);
         if (commit === source.commit) {
-          return { ...comparison, approvedDiff: "", conflicts: [], applied: false };
+          return {
+            ...comparison,
+            approvedDiff: "",
+            approvedDiffTruncated: false,
+            conflicts: [],
+            applied: false,
+          };
         }
         const baseline = await upstream.snapshot(commit, source.path);
         let approved = baseline;
@@ -444,25 +555,49 @@ export async function updateSkill(root: string, input: unknown, resolve?: Resolv
             baseline
           );
           if (conflicts.length) {
-            return { ...comparison, approvedDiff: "", conflicts, applied: false };
+            return {
+              ...comparison,
+              approvedDiff: "",
+              approvedDiffTruncated: false,
+              conflicts,
+              applied: false,
+            };
           }
           approved = merged;
         }
         if (dryRun) {
-          const { approvedDiff } = await withTemp((stage) =>
-            stageCandidate(root, stage, { ...source, commit }, approved, baseline, true)
-          );
-          return { ...comparison, approvedDiff, conflicts: [], applied: false };
+          const preview = await withTemp(async (stage) => {
+            const { approvedPath } = await stageCandidate(
+              root,
+              stage,
+              { ...source, commit },
+              approved,
+              baseline,
+              true
+            );
+            return gitDiffPreview(
+              root,
+              path.join(root, approvedPath),
+              path.join(stage, approvedPath),
+              options.previewMaxBytes
+            );
+          });
+          return {
+            ...comparison,
+            approvedDiff: preview.diff,
+            approvedDiffTruncated: preview.truncated,
+            conflicts: [],
+            applied: false,
+          };
         }
-        const { approvedDiff } = await publish(
-          root,
-          lockDir!,
-          { ...source, commit },
-          approved,
-          baseline,
-          true
-        );
-        return { ...comparison, approvedDiff, conflicts: [], applied: true };
+        await publish(root, lockDir!, { ...source, commit }, approved, baseline, true);
+        return {
+          ...comparison,
+          approvedDiff: "",
+          approvedDiffTruncated: false,
+          conflicts: [],
+          applied: true,
+        };
       },
       resolve
     );
@@ -520,7 +655,14 @@ async function main() {
         result.range,
         ...result.commits,
         result.diff,
-        ...(result.approvedDiff ? ["Proposed approved diff:", result.approvedDiff] : []),
+        ...(result.approvedDiff
+          ? [
+              result.approvedDiffTruncated
+                ? "Proposed approved diff (truncated):"
+                : "Proposed approved diff:",
+              result.approvedDiff,
+            ]
+          : []),
         result.applied ? "Applied" : "No changes written",
       ].join("\n")
     );

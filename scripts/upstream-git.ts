@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -108,14 +108,21 @@ async function openUpstream(directory: string, branch: string | undefined, allow
       }
       return commit;
     },
-    async matches(commit: string, folder: string) {
+    async skillEntryState(
+      commit: string,
+      folder: string
+    ): Promise<"blob" | "absent" | "unsupported"> {
       const files = await output(
         "ls-tree",
         commit,
         "--",
         folder === "." ? "SKILL.md" : `:(literal)${folder}/SKILL.md`
       );
-      return /^100(?:644|755) blob /u.test(files);
+      if (!files) return "absent";
+      return /^100(?:644|755) blob /u.test(files) ? "blob" : "unsupported";
+    },
+    async matches(commit: string, folder: string) {
+      return (await this.skillEntryState(commit, folder)) === "blob";
     },
     async discover(folder: string) {
       const prefix = folder === "." ? "" : `${folder}/`;
@@ -226,12 +233,7 @@ export async function writeSnapshot(directory: string, snapshot: Snapshot) {
   }
 }
 
-export async function gitDiff(
-  cwd: string,
-  left: string,
-  right: string,
-  patch = false
-): Promise<string> {
+export async function gitDiff(cwd: string, left: string, right: string): Promise<string> {
   try {
     return (
       await git(cwd, [
@@ -239,7 +241,7 @@ export async function gitDiff(
         "--no-index",
         "--no-ext-diff",
         "--no-textconv",
-        ...(patch ? ["--binary", "--no-color"] : ["--numstat"]),
+        "--numstat",
         "--",
         left,
         right,
@@ -258,6 +260,77 @@ export async function gitDiff(
     }
     throw error;
   }
+}
+
+export async function gitDiffPreview(
+  cwd: string,
+  left: string,
+  right: string,
+  maxBytes = 256 * 1024
+): Promise<{ diff: string; truncated: boolean }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "git",
+      [
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "http.followRedirects=false",
+        "-c",
+        "protocol.allow=never",
+        "-c",
+        "protocol.https.allow=always",
+        "-c",
+        "protocol.file.allow=never",
+        "diff",
+        "--no-index",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--binary",
+        "--no-color",
+        "--",
+        left,
+        right,
+      ],
+      { cwd, env: gitEnv, stdio: ["ignore", "pipe", "pipe"] }
+    );
+    const chunks: Buffer[] = [];
+    let collected = 0;
+    let truncated = false;
+    let stderr = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("git diff preview timed out"));
+    }, 120_000);
+    child.stdout.on("data", (chunk: Buffer) => {
+      if (truncated) return;
+      if (collected + chunk.byteLength > maxBytes) {
+        const remaining = maxBytes - collected;
+        if (remaining > 0) chunks.push(chunk.subarray(0, remaining));
+        collected = maxBytes;
+        truncated = true;
+        child.kill("SIGTERM");
+        return;
+      }
+      chunks.push(chunk);
+      collected += chunk.byteLength;
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      if (stderr.length < 4096) stderr += chunk.toString("utf8");
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      if (truncated || code === 0 || code === 1) {
+        resolve({ diff: Buffer.concat(chunks).toString("utf8"), truncated });
+        return;
+      }
+      reject(new Error(`git diff failed (${code ?? signal}): ${stderr.trim()}`));
+    });
+  });
 }
 
 export async function mergeText(cwd: string, base: Buffer, ours: Buffer, theirs: Buffer) {

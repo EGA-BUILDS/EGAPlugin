@@ -190,6 +190,28 @@ describe("find-base", () => {
       skipped: [{ commit: badHead, reason: expect.stringContaining("Unsupported upstream tree") }],
     });
   });
+
+  it("reports skipped symlinked SKILL.md revisions when no valid history matches", async () => {
+    const symlinkSkill = "packages/symlink-only";
+    const localDir = path.join(fixture, "local-symlink-only");
+    await mkdir(localDir, { recursive: true });
+    await writeFile(path.join(localDir, "SKILL.md"), instructions);
+    git(
+      checkout,
+      "update-index",
+      "--add",
+      "--cacheinfo",
+      "120000," +
+        git(checkout, "rev-parse", "HEAD:packages/example/LICENSE") +
+        `,${symlinkSkill}/SKILL.md`
+    );
+    git(checkout, "commit", "-m", "Add symlinked SKILL.md");
+    git(checkout, "push", "--quiet", bare, "main");
+    const badCommit = git(checkout, "rev-parse", "HEAD");
+    await expect(
+      findBase({ local: localDir, repo: repository, path: symlinkSkill, branch: "main" }, local)
+    ).rejects.toThrow(new RegExp(`${badCommit}: Unsupported SKILL\\.md tree entry`, "u"));
+  });
 });
 
 describe("catalog import", () => {
@@ -314,17 +336,24 @@ describe("catalog updates", () => {
     const upstream = notes.replace("Upstream heading", "Updated heading");
     await writeFile(remoteFile("notes.md"), upstream);
     const next = commit("Update heading");
-    const dryRunResult = await updateSkill(root, { id: name, "dry-run": true }, local);
+    const dryRunResult = await updateSkill(
+      root,
+      { id: name, "dry-run": true, previewMaxBytes: 32 },
+      local
+    );
     expect(dryRunResult).toMatchObject({
       applied: false,
       conflicts: [],
-      approvedDiff: expect.stringContaining("+Updated heading"),
+      approvedDiffTruncated: true,
     });
+    expect(dryRunResult.approvedDiff.length).toBeLessThanOrEqual(32);
     expect(await readFile(own("notes.md"), "utf8")).toBe(
       notes.replace("Local footer", "Customized footer")
     );
     expect(await updateSkill(root, { id: name, commit: next }, local)).toMatchObject({
       applied: true,
+      approvedDiff: "",
+      approvedDiffTruncated: false,
       conflicts: [],
     });
     expect(await readFile(own("notes.md"), "utf8")).toBe(
@@ -404,5 +433,17 @@ describe("catalog updates", () => {
       applied: true,
     });
     expect(await readFile(own("SKILL.md"), "utf8")).toBe(instructions + "Recovered update.\n");
+  });
+
+  it("recovers an abandoned empty lock directory and serializes concurrent recovery", async () => {
+    await importExample("tracked");
+    const lockDir = path.join(root, ".ega-skills.lock");
+    await mkdir(lockDir);
+    const results = await Promise.allSettled([recoverCatalog(root), recoverCatalog(root)]);
+    const recoveredCount = results.filter(
+      (result) => result.status === "fulfilled" && result.value === true
+    ).length;
+    expect(recoveredCount).toBe(1);
+    await expect(readFile(own("SKILL.md"), "utf8")).resolves.toBe(instructions);
   });
 });
