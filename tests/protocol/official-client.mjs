@@ -11,12 +11,11 @@
 // and requires malformed cursors to be rejected by the official client path.
 //
 // It is read-only, prints no credentials, and targets only the endpoint given
-// with --url. It never mints tokens or bypasses authorization.
+// with --url and connects anonymously.
 //
 // Usage:
 //   node tests/protocol/official-client.mjs --url http://127.0.0.1:4319/mcp \
 //     --sdk-root tests/protocol/fixture
-//   MCP_TOKEN=... node tests/protocol/official-client.mjs --url ... --token-env MCP_TOKEN
 //
 // Exit: 0 all checks pass, 1 failure, 2 pinned client SDK unavailable.
 
@@ -35,10 +34,8 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 function parseArgs(argv) {
   const options = {
     url: "",
-    token: "",
-    tokenEnv: "",
     jsonOut: "",
-    sdkRoot: path.join(scriptDir, "fixture"),
+    sdkRoot: path.resolve(scriptDir, "../.."),
     timeoutMs: 20_000,
     modernOnly: false,
     legacyOnly: false,
@@ -53,12 +50,6 @@ function parseArgs(argv) {
     switch (arg) {
       case "--url":
         options.url = next();
-        break;
-      case "--token":
-        options.token = next();
-        break;
-      case "--token-env":
-        options.tokenEnv = next();
         break;
       case "--json-out":
         options.jsonOut = next();
@@ -80,8 +71,6 @@ function parseArgs(argv) {
         console.log(`EGAPlugin official MCP client verification
 
   --url <url>          MCP endpoint (required)
-  --token-env <name>   Environment variable holding a bearer token
-  --token <token>      Inline token (prefer --token-env)
   --sdk-root <dir>     Directory whose node_modules contains the pinned client SDK
   --json-out <path>    Write a machine-readable report
   --timeout <seconds>  Per-request timeout (default 20)
@@ -95,7 +84,6 @@ Requires @modelcontextprotocol/client@2.4.0 with its ext/skills subpath.`);
         throw new Error(`unknown argument: ${arg}`);
     }
   }
-  if (options.tokenEnv) options.token = process.env[options.tokenEnv] ?? "";
   if (!options.url) throw new Error("--url is required");
   if (options.modernOnly && options.legacyOnly)
     throw new Error("choose modern or legacy, not both");
@@ -200,11 +188,7 @@ function contentBytes(content) {
 }
 
 function makeTransport(sdk, options) {
-  return new sdk.StreamableHTTPClientTransport(new URL(options.url), {
-    ...(options.token
-      ? { requestInit: { headers: { Authorization: `Bearer ${options.token}` } } }
-      : {}),
-  });
+  return new sdk.StreamableHTTPClientTransport(new URL(options.url));
 }
 
 function makeClient(sdk, name, negotiation) {
@@ -524,7 +508,6 @@ async function runLegacy(sdk, options, catalog) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   report.target = options.url;
-  report.authMode = options.token ? "bearer" : "none";
   report.sdkRoot = options.sdkRoot;
 
   console.log("EGAPlugin official MCP client verification");

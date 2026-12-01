@@ -1,6 +1,6 @@
 {
   "name": "ega-plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.0.0",
@@ -14,10 +14,14 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --config vitest.workerd.config.ts && vitest run"
+    "test": "vitest run --config vitest.workerd.config.ts && vitest run",
+    "skills:check": "node scripts/check-upstreams.ts",
+    "skills:manage": "node scripts/skill-manage.ts",
+    "skills:find-base": "node scripts/skill-manage.ts find-base",
+    "skills:import": "node scripts/skill-manage.ts import",
+    "skills:update": "node scripts/skill-manage.ts update"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.0",
     "@modelcontextprotocol/server": "2.4.0",
     "zod": "4.6.7"
   },

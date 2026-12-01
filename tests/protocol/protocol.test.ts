@@ -8,8 +8,8 @@ import { afterAll, describe, expect, it } from "vitest";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const protocolDir = path.join(repoRoot, "tests/protocol");
 const fixtureDir = path.join(protocolDir, "fixture");
-const externalUrl = process.env.MCP_TEST_URL?.trim() ?? "";
-const allowedOrigin = process.env.ALLOWED_ORIGIN?.trim() || "https://allowed.example";
+
+const allowedOrigin = "https://allowed.example";
 
 let server: ChildProcess | undefined;
 let fixtureUrl: string | undefined;
@@ -20,9 +20,9 @@ afterAll(async () => {
   if (artifactDir) await rm(artifactDir, { recursive: true, force: true });
 });
 
-describe("V010-008 local protocol verification", () => {
+describe("Anonymous Worker protocol verification", () => {
   it("passes wire-level modern, legacy, parity, Origin, and cursor checks", async () => {
-    const url = externalUrl || (await startFixture());
+    const url = await startFixture();
     artifactDir ??= await mkdtemp(path.join(tmpdir(), "ega-protocol-"));
     const result = await runNode(
       path.join(protocolDir, "mcp-suite.mjs"),
@@ -41,7 +41,7 @@ describe("V010-008 local protocol verification", () => {
   }, 150_000);
 
   it("passes official client modern and legacy negotiation with native/fallback parity", async () => {
-    const url = externalUrl || (await startFixture());
+    const url = await startFixture();
     artifactDir ??= await mkdtemp(path.join(tmpdir(), "ega-protocol-"));
     const result = await runNode(
       path.join(protocolDir, "official-client.mjs"),

@@ -1,87 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { authzFailure } from "../src/authz";
 import { createSkillSource, sortSkills, type RuntimeCatalog } from "../src/catalog";
 import { createMcpRuntime } from "../src/mcp";
 import type { Skill } from "@modelcontextprotocol/server/ext/skills";
 import type { ServerContext } from "@modelcontextprotocol/server";
 
-const resource = "https://ega-plugin.test/mcp";
-const ownerId = "123";
 const context: ServerContext = {} as ServerContext;
-
-const auth = {
-  token: "redacted",
-  audience: resource,
-  scope: ["catalog:read"],
-  expiresAt: 4_000_000_000,
-  clientId: "client",
-};
-
-describe("MCP authorization context", () => {
-  it("accepts the owner with the required scope, audience and expiry", () => {
-    expect(
-      authzFailure({ props: { githubUserId: 123 }, auth }, ownerId, resource, "catalog:read", 100)
-    ).toBeNull();
-  });
-
-  it("rejects another GitHub subject or a missing subject", () => {
-    expect(
-      authzFailure({ props: { githubUserId: 999 }, auth }, ownerId, resource, "catalog:read", 100)
-    ).toBe("owner");
-    expect(authzFailure({ auth }, ownerId, resource, "catalog:read", 100)).toBe("owner");
-  });
-
-  it("rejects a missing required scope", () => {
-    expect(
-      authzFailure(
-        { props: { githubUserId: 123 }, auth: { ...auth, scope: [] } },
-        ownerId,
-        resource,
-        "catalog:read",
-        100
-      )
-    ).toBe("scope");
-  });
-
-  it("rejects a token bound to another resource", () => {
-    expect(
-      authzFailure(
-        {
-          props: { githubUserId: 123 },
-          auth: { ...auth, audience: "https://other.example/mcp" },
-        },
-        ownerId,
-        resource,
-        "catalog:read",
-        100
-      )
-    ).toBe("audience");
-  });
-
-  it("rejects an expired or unbounded token", () => {
-    expect(
-      authzFailure(
-        { props: { githubUserId: 123 }, auth: { ...auth, expiresAt: 100 } },
-        ownerId,
-        resource,
-        "catalog:read",
-        100
-      )
-    ).toBe("expired");
-    expect(
-      authzFailure(
-        {
-          props: { githubUserId: 123 },
-          auth: { ...auth, expiresAt: undefined },
-        },
-        ownerId,
-        resource,
-        "catalog:read",
-        100
-      )
-    ).toBe("expired");
-  });
-});
 
 function skill(name: string): Skill {
   return {

@@ -19,6 +19,9 @@ it("keeps the production runtime free of test bypass knobs", () => {
     "test_github_id",
     "test_scopes",
     "test_resource",
+    "workers-oauth-provider",
+    "OAUTH_KV",
+    "GITHUB_CLIENT_SECRET",
   ];
   const sourceRoot = join(process.cwd(), "src");
   const findings = walkFiles(sourceRoot).flatMap((file) => {

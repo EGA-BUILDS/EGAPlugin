@@ -31,7 +31,7 @@ async function external(mode: "tracked" | "customized") {
   return {
     id: "demo",
     mode,
-    repository: "https://example.com/org/repo",
+    repository: "https://github.com/example/repo",
     path: "skills/demo",
     commit: "a".repeat(40),
     license: "MIT",
@@ -79,10 +79,18 @@ describe("skill provenance", () => {
     await expect(build()).rejects.toThrow("baseline digest mismatch");
   });
 
-  it("rejects unsafe provenance values and symlinked snapshots", async () => {
+  it("rejects unsafe provenance values, unapproved hosts, and symlinked snapshots", async () => {
     const source = await external("tracked");
     await sources([{ ...source, path: "../outside", commit: "main" }]);
     await expect(build()).rejects.toThrow("invalid fields");
+    for (const badRepo of [
+      "https://127.0.0.1/org/repo",
+      "https://localhost/org/repo",
+      "https://internal.example/org/repo",
+    ]) {
+      await sources([{ ...source, repository: badRepo }]);
+      await expect(build()).rejects.toThrow("invalid fields");
+    }
     await sources([source]);
     await rm(upstream, { recursive: true });
     await symlink(path.join(skillsDir, "demo"), upstream);

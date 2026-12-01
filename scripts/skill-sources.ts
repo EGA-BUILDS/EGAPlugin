@@ -2,11 +2,11 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
-const skillId = z
+export const skillId = z
   .string()
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
-const relativePath = z
+export const relativePath = z
   .string()
   .refine((value) =>
     value
@@ -15,13 +15,42 @@ const relativePath = z
         (segment) => segment.length > 0 && !segment.startsWith(".") && !/[\\\p{Cc}]/u.test(segment)
       )
   );
+export const APPROVED_PUBLIC_GIT_HOSTS = new Set([
+  "github.com",
+  "gitlab.com",
+  "codeberg.org",
+  "bitbucket.org",
+  "git.sr.ht",
+]);
+
+export const repositoryUrl = z
+  .string()
+  .regex(/^https:\/\/[a-z0-9.-]+\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)+$/iu)
+  .refine((value) => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    if (url.port !== "" || !APPROVED_PUBLIC_GIT_HOSTS.has(url.hostname.toLowerCase())) return false;
+    return value
+      .split("/")
+      .slice(3)
+      .every((segment) => segment !== "." && segment !== "..");
+  });
+export const skillPath = z.union([z.literal("."), relativePath]);
+export const commitId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u);
+export const licenseId = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9.+-]*$/u)
+  .max(256);
+export const notices = z.array(relativePath).min(1);
+
 const externalSource = {
   id: skillId,
-  repository: z.string().regex(/^https:\/\/[a-z0-9.-]+\/[a-z0-9_.-]+(?:\/[a-z0-9_.-]+)+$/iu),
-  path: z.union([z.literal("."), relativePath]),
-  commit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
+  repository: repositoryUrl,
+  path: skillPath,
+  commit: commitId,
   license: z.string().trim().min(1).max(256),
-  notices: z.array(relativePath).min(1),
+  notices,
   baselineDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
 };
 
@@ -32,6 +61,9 @@ const sourcesSchema = z.array(
     z.strictObject({ ...externalSource, mode: z.literal("customized") }),
   ])
 );
+
+export type SkillSource = z.infer<typeof sourcesSchema>[number];
+export type ExternalSource = Exclude<SkillSource, { mode: "owned" }>;
 
 export async function readSkillSources(root: string) {
   const file = path.join(root, "sources.json");

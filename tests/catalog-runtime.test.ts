@@ -93,14 +93,17 @@ it("serves every canonical catalog entry and resource through the release MCP ru
     return JSON.parse(result.content[0]!.text);
   }
 
-  const first = await rpc<{ skills: CatalogSkill[]; nextCursor: string }>("skills/list");
-  expect(first.skills).toHaveLength(5);
-  expect(first.nextCursor).toBeTypeOf("string");
-  const last = await rpc<{ skills: CatalogSkill[]; nextCursor?: string }>("skills/list", {
-    cursor: first.nextCursor,
-  });
-  expect(last.nextCursor).toBeUndefined();
-  const skills = [...first.skills, ...last.skills];
+  const skills: CatalogSkill[] = [];
+  let cursor: string | undefined;
+  do {
+    const page: { skills: CatalogSkill[]; nextCursor?: string } = await rpc(
+      "skills/list",
+      cursor ? { cursor } : {}
+    );
+    skills.push(...page.skills);
+    cursor = page.nextCursor;
+  } while (cursor);
+  expect(skills).toHaveLength(CATALOG.skills.length);
   for (const skill of skills) {
     expect(await rpc("skills/get", { uri: skill.uri })).toMatchObject({ skill });
   }
@@ -118,7 +121,7 @@ it("serves every canonical catalog entry and resource through the release MCP ru
       resourceTemplates: expect.any(Array),
     });
     expect(await tool("search_skills", { limit: 10 }, legacy)).toEqual({
-      skills: skills.map(({ uri, frontmatter: { name, description } }) => ({
+      skills: skills.slice(0, 10).map(({ uri, frontmatter: { name, description } }) => ({
         uri,
         name,
         description,
@@ -154,7 +157,11 @@ it("serves every canonical catalog entry and resource through the release MCP ru
     observed: { skills, resources },
   });
   expect(report.issues).toEqual([]);
-  expect(report.checked).toEqual({ skills: 7, resources: 19, bytes: 4562 });
+  expect(report.checked).toEqual({
+    skills: CATALOG.skills.length,
+    resources: Object.keys(CATALOG.files).length,
+    bytes: Object.values(CATALOG.files).reduce((total, file) => total + Buffer.byteLength(file), 0),
+  });
 });
 
 it("preserves standard YAML frontmatter and boundary-length files across the MCP runtime", async () => {
