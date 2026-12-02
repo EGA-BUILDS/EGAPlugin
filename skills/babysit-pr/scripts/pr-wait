@@ -431,6 +431,7 @@ class Watcher:
         # summary names the head.
         bot_status: dict[str, str] = {}
         reviewed: list[str] = []
+        gating_bot_on_head = False
         for bot in GATING_BOTS + ADVISORY_BOTS:
             own_checks = {name: c for name, c in checks.items() if bot_name(name) == bot}
             summaries = [c for c in comments if bot_name(who(c)[0]) == bot]
@@ -440,6 +441,8 @@ class Watcher:
                 done = all(c["bucket"] != "pending" for c in own_checks.values())
             else:
                 done = on_head or any(short in s["body"] for s in summaries)
+            if bot in GATING_BOTS and (own_checks or done):
+                gating_bot_on_head = True
             seen = bool(own_checks or summaries or own_reviews)
             if bot in ADVISORY_BOTS and own_checks:
                 desc = next(iter(own_checks.values()))
@@ -529,10 +532,10 @@ class Watcher:
                 if no_gating_checks:
                     self.finish(0, [f"ready on {short} (no gating checks): {summary}{self.behind(base, base_oid, head)}"])
                 self.finish(0, [f"ready on {short}: {summary}{self.behind(base, base_oid, head)}"])
-            if no_gating_checks and self.until == "ready" and not any(b in bot_status for b in GATING_BOTS):
+            if no_gating_checks and self.until == "ready" and not gating_bot_on_head:
                 self.finish(
                     1,
-                    [f"no gating checks or Greptile/Macroscope review detected on {short}; re-run with --until green or --until any-change"],
+                    [f"no gating checks or current-head Greptile/Macroscope review detected on {short}; re-run with --until green or --until any-change"],
                 )
         if all_done and (stable or self.baseline):
             self.emit(checks_key, f"checks finished on {short}: {summary}")
