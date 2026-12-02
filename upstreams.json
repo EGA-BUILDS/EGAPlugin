@@ -16,5 +16,11 @@
     "repository": "https://github.com/mattpocock/skills",
     "branch": "main",
     "skillsRoot": "skills/in-progress"
+  },
+  {
+    "name": "cursor-pstack",
+    "repository": "https://github.com/cursor/plugins",
+    "branch": "main",
+    "skillsRoot": "pstack/skills"
   }
 ]

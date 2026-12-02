@@ -670,7 +670,16 @@ async function main() {
       mode: values.mode,
       license: values.license,
       notices: values.notices?.split(","),
-      ...(values["root-notices"] ? { rootNotices: values["root-notices"].split(",") } : {}),
+      ...(values["root-notices"]
+        ? {
+            rootNotices: values["root-notices"].split(",").map((entry) => {
+              const split = entry.indexOf(":");
+              return split === -1
+                ? entry
+                : { from: entry.slice(0, split), to: entry.slice(split + 1) };
+            }),
+          }
+        : {}),
       commit: values.commit,
     });
     console.log(`Imported ${result.id} (${result.mode}) at ${result.commit}`);
