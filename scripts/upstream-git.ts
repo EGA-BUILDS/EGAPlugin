@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { DEFAULT_LIMITS } from "./build-skills.ts";
-import { commitId, relativePath } from "./skill-sources.ts";
+import {
+  commitId,
+  normalizeRootNotice,
+  relativePath,
+  type RootNoticeEntry,
+} from "./skill-sources.ts";
 
 const exec = promisify(execFile);
 const gitEnv = {
@@ -164,13 +169,16 @@ async function openUpstream(directory: string, branch: string | undefined, allow
       folder: string,
       patch = false,
       maxPatchBytes = 256 * 1024,
-      rootNotices?: readonly string[]
+      rootNotices?: readonly RootNoticeEntry[]
     ) {
       const range = `${old}..${next}`;
       const spec =
         folder === "."
           ? []
-          : [`:(literal)${folder}`, ...(rootNotices ?? []).map((notice) => `:(literal)${notice}`)];
+          : [
+              `:(literal)${folder}`,
+              ...(rootNotices ?? []).map((entry) => `:(literal)${normalizeRootNotice(entry).from}`),
+            ];
       const subjects = await output("log", "--format=%H %s", range, "--", ...spec);
       const diffArgs = [
         "diff",
@@ -195,20 +203,22 @@ async function openUpstream(directory: string, branch: string | undefined, allow
     async snapshot(
       commit: string,
       folder: string,
-      rootNotices?: readonly string[]
+      rootNotices?: readonly RootNoticeEntry[]
     ): Promise<Snapshot> {
       const files: Snapshot = new Map();
       const listing = await git(directory, ["ls-tree", "-r", "-l", "-z", tree(commit, folder)]);
       let bytes = 0;
-      const addRecord = async (record: string, expectedPath?: string) => {
+      const addRecord = async (record: string, expectedSource?: string, targetPath?: string) => {
         const match = /^100(?:644|755) blob ([a-f0-9]+) +([0-9]+)\t([^\n]+)$/u.exec(record);
+        const dest = targetPath ?? match?.[3];
         if (
           !match?.[1] ||
           !match[2] ||
           !match[3] ||
-          !relativePath.safeParse(match[3]).success ||
+          !dest ||
+          !relativePath.safeParse(dest).success ||
           match[3].includes("\uFFFD") ||
-          (expectedPath !== undefined && match[3] !== expectedPath)
+          (expectedSource !== undefined && match[3] !== expectedSource)
         )
           throw new UnsupportedSnapshotError(
             `Unsupported upstream tree entry: ${JSON.stringify(record)}`
@@ -221,7 +231,7 @@ async function openUpstream(directory: string, branch: string | undefined, allow
           files.size >= DEFAULT_LIMITS.skillFiles
         )
           throw new UnsupportedSnapshotError("Upstream snapshot exceeds catalog limits");
-        files.set(match[3], await git(directory, ["cat-file", "blob", match[1]]));
+        files.set(dest, await git(directory, ["cat-file", "blob", match[1]]));
       };
       for (const record of listing.toString("utf8").split("\0")) {
         if (!record) continue;
@@ -229,13 +239,14 @@ async function openUpstream(directory: string, branch: string | undefined, allow
       }
       if (!files.has("SKILL.md"))
         throw new UnsupportedSnapshotError(`No SKILL.md at ${folder} in ${commit}`);
-      for (const notice of rootNotices ?? []) {
-        if (notice === "SKILL.md") {
+      for (const entry of rootNotices ?? []) {
+        const { from, to } = normalizeRootNotice(entry);
+        if (to === "SKILL.md") {
           throw new UnsupportedSnapshotError("SKILL.md cannot be a root notice");
         }
-        if (files.has(notice)) {
+        if (files.has(to)) {
           throw new UnsupportedSnapshotError(
-            `Root notice conflicts with existing skill file: ${notice}`
+            `Root notice conflicts with existing skill file: ${to}`
           );
         }
         const rootListing = await git(directory, [
@@ -244,13 +255,13 @@ async function openUpstream(directory: string, branch: string | undefined, allow
           "-z",
           commit,
           "--",
-          `:(literal)${notice}`,
+          `:(literal)${from}`,
         ]);
         const records = rootListing.toString("utf8").split("\0").filter(Boolean);
         if (records.length !== 1 || !records[0]) {
-          throw new UnsupportedSnapshotError(`Missing root notice ${notice} in ${commit}`);
+          throw new UnsupportedSnapshotError(`Missing root notice ${from} in ${commit}`);
         }
-        await addRecord(records[0], notice);
+        await addRecord(records[0], from, to);
       }
       return files;
     },

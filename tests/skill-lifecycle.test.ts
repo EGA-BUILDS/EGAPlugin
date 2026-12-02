@@ -362,6 +362,30 @@ describe("catalog import", () => {
         local
       )
     ).rejects.toThrow();
+    await mkdir(path.join(checkout, "plugin", "skills", "mapped"), { recursive: true });
+    await writeFile(path.join(checkout, "plugin", "LICENSE"), "Plugin MIT License\n");
+    await writeFile(
+      path.join(checkout, "plugin", "skills", "mapped", "SKILL.md"),
+      "---\nname: mapped\ndescription: Skill with mapped plugin notice.\n---\nBody.\n"
+    );
+    const mappedCommit = commit("Add mapped-notice skill");
+    await importSkill(
+      root,
+      {
+        id: "mapped",
+        repo: repository,
+        path: "plugin/skills/mapped",
+        mode: "tracked",
+        license: "MIT",
+        notices: ["LICENSE"],
+        rootNotices: [{ from: "plugin/LICENSE", to: "LICENSE" }],
+        commit: mappedCommit,
+      },
+      local
+    );
+    expect(await readFile(path.join(root, "skills", "mapped", "LICENSE"), "utf8")).toBe(
+      "Plugin MIT License\n"
+    );
   });
 });
 

@@ -313,13 +313,541 @@
   },
   {
     "id": "setup-matt-pocock-skills",
+    "repository": "https://github.com/mattpocock/skills",
     "path": "skills/engineering/setup-matt-pocock-skills",
-    "mode": "tracked",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
     "license": "MIT",
     "notices": ["LICENSE"],
     "rootNotices": ["LICENSE"],
-    "repository": "https://github.com/mattpocock/skills",
-    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
-    "baselineDigest": "sha256:ebbb8c19c1bb7bfe4ba96de2a162804559fa07116e4ff4bbc5ecdf03fcbdaf4d"
+    "baselineDigest": "sha256:ebbb8c19c1bb7bfe4ba96de2a162804559fa07116e4ff4bbc5ecdf03fcbdaf4d",
+    "mode": "tracked"
+  },
+  {
+    "id": "blast-radius",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/blast-radius",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:7d3dc4f3439f0650e4d37f0ad133ede1092c1ca75478542e3102121bb515db5c",
+    "mode": "tracked"
+  },
+  {
+    "id": "correct",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/correct",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:0fe6355e27c7328a8feeb5b5faa1fd161d853c6c3f71e9d0f652eb2f7a2e9a1b",
+    "mode": "tracked"
+  },
+  {
+    "id": "why",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/why",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:9a4491389b3be38be4c50db6ae76881b72f4690ba728f441a80686bad5368262",
+    "mode": "tracked"
+  },
+  {
+    "id": "unslop",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/unslop",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:18941841079d3efb926adf9ea310222052b67fdf35f590d284eb90711b257f4e",
+    "mode": "tracked"
+  },
+  {
+    "id": "typescript-best-practices",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/typescript-best-practices",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:f33db029f4cf9f01ee60dcfe7ba8a3d6cefe509214b5317a0137151b0b9fdd3d",
+    "mode": "tracked"
+  },
+  {
+    "id": "benchmark-checklist",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/benchmark-checklist",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:fed4a925d3548e057b697729691f33525c90a9f2dd97e7534d88c8b59feeec7e",
+    "mode": "tracked"
+  },
+  {
+    "id": "sharpen",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/sharpen",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:84a5718d7bca7d816d713f3d198a729d9e5dc53a819b8c027ca72cc089edeaa5",
+    "mode": "tracked"
+  },
+  {
+    "id": "in-your-own-words",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/in-your-own-words",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:54d267b94bcaf16b63f8863dc5a5ca7a2e8a4e6bd2017b26936095c2f226626a",
+    "mode": "tracked"
+  },
+  {
+    "id": "maintain-formal-verification-skill",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/maintain-formal-verification-skill",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:6a609c48c74a5920f187928f7f7acef899351ac2af51d2682a06bfb90a0cdce4",
+    "mode": "tracked"
+  },
+  {
+    "id": "technical-writing",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/technical-writing",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:445615878591b66f140716fbd2b13df31426589b8fed7e8104a2c7a6d1b91918",
+    "mode": "tracked"
+  },
+  {
+    "id": "reframe",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/reframe",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:8d5ebd94d63efefa222702dd771b05b6854561324d8a846b2c6d97fc0b975724",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-fix-root-causes",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-fix-root-causes",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:4c1af3b6e4572e9e68d18f638b56dd5310da1d09ce7f20114e679395f0028105",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-prove-it-works",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-prove-it-works",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:00ca0695fc1b2381a1fe4e6b81a266edee6cf6b4023f454bf27fbb9316b8a754",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-type-system-discipline",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-type-system-discipline",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:f73c8485d7f79d6aaf56afa0b71a205a552017b36adce9b24113ef7ad00acc23",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-boundary-discipline",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-boundary-discipline",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:3cbf460fbbbd42ebf5131350824922be7ec1189a27d2a47773524a705b990046",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-attack-the-premise",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-attack-the-premise",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:2e3dc56d3295710ac464034092b7b4238e2104a74b741722ba5bd9055465b91d",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-encode-lessons-in-structure",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-encode-lessons-in-structure",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:57e28a240bdc1551cf935349609af6e3511cb6b0de5d8b166098f60d14984708",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-subtract-before-you-add",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-subtract-before-you-add",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:c5a3287090b99226e6eb06d2237374f665587ccc60de58ea5a49fdc722a831ab",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-sequence-verifiable-units",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-sequence-verifiable-units",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:80435abcc76bae8cac6535a2ca0b284d53671a3fff80bd36280d2e43b2f4c6aa",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-laziness-protocol",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-laziness-protocol",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:7771b6d7d6aacf3715b1b980fd3eb32752121e82c8bad3bbbe0af5a03888ca78",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-migrate-callers-then-delete-legacy-apis",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-migrate-callers-then-delete-legacy-apis",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:40d4ce2452ad71a2fa122f23faf6ce62f91fa3d48c2979f1581c2aee79823dfc",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-never-block-on-the-human",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-never-block-on-the-human",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:54d65baa2d9825753dbf0c91da9f81eba1b577e53586b1e658ee06172e1941b0",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-make-operations-idempotent",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-make-operations-idempotent",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:feda701af544aa7d4e70ca93cbea4014680a9941c8fe584cba978a1f850e51ed",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-separate-before-serializing-shared-state",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-separate-before-serializing-shared-state",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:781a76c4a98f8287dccf247a1a1ba6ae2c780511c39443fcdc8d1de8e395fdd5",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-minimize-reader-load",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-minimize-reader-load",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:31db39a1c2e308959e381a223311a3ca06caa3b10bce859f6411a43b77b0911e",
+    "mode": "tracked"
+  },
+  {
+    "id": "principle-model-the-domain",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/principle-model-the-domain",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:ac987dc2e960d96a4c69730fd57918f2b7b9e1ec6099da2a2b5f2c8b77bd6177",
+    "mode": "tracked"
+  },
+  {
+    "id": "arena",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/arena",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:6480c64ffe104714bac2c1d8204cbc040f1bfadfa8a95c9a596ebf78798385d1",
+    "mode": "customized"
+  },
+  {
+    "id": "interrogate",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/interrogate",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:56bf322c877515e2213c91992d20e07416dfe8276c968e8c8175f8d89c71ab2b",
+    "mode": "customized"
+  },
+  {
+    "id": "how",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/how",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:af1b2fb66ddb492690e82200b24e76e4a404f5cbeabe163e2ba01f7db385a751",
+    "mode": "customized"
+  },
+  {
+    "id": "create-verification-skill",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/create-verification-skill",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:8d81d83048919d54938b55b9d768697b2d5801c1cc4b79f94d6f913ac0099b87",
+    "mode": "customized"
+  },
+  {
+    "id": "maintain-verification-skill",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/maintain-verification-skill",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:cdfecb7eb907b955b286ab271b561119f735c7b00b9e114c45ecd84eb807da63",
+    "mode": "customized"
+  },
+  {
+    "id": "create-formal-verification-skill",
+    "path": "pstack/skills/create-formal-verification-skill",
+    "mode": "customized",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "repository": "https://github.com/cursor/plugins",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "baselineDigest": "sha256:4542695b08e0cb37440dc1400cf8570d014fe19c08ca26a8d26ca17a837737be"
+  },
+  {
+    "id": "explain-code",
+    "mode": "customized",
+    "repository": "https://github.com/cursor/plugins",
+    "path": "pstack/skills/teach",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": [
+      {
+        "from": "pstack/LICENSE",
+        "to": "LICENSE"
+      }
+    ],
+    "baselineDigest": "sha256:6843a265154c48f2f071e4b8a474440648329ce73bd3c24f6669ee7a98b5fbc8"
   }
 ]

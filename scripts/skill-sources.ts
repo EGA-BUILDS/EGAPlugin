@@ -43,13 +43,33 @@ export const licenseId = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9.+-]*$/u)
   .max(256);
 export const notices = z.array(relativePath).min(1);
-export const rootNotices = z.array(relativePath.refine((value) => value !== "SKILL.md")).min(1);
+export const rootNoticeTarget = relativePath.refine((value) => value !== "SKILL.md");
+export const rootNoticeEntry = z.union([
+  rootNoticeTarget,
+  z.strictObject({ from: relativePath, to: rootNoticeTarget }),
+]);
+export type RootNoticeEntry = z.infer<typeof rootNoticeEntry>;
+
+export function normalizeRootNotice(entry: RootNoticeEntry): { from: string; to: string } {
+  return typeof entry === "string" ? { from: entry, to: entry } : entry;
+}
+
+export const rootNotices = z
+  .array(rootNoticeEntry)
+  .min(1)
+  .refine(
+    (entries) =>
+      new Set(entries.map((entry) => normalizeRootNotice(entry).to)).size === entries.length,
+    "duplicate rootNotices target"
+  );
 
 export function hasAllRootNotices(source: {
   notices: readonly string[];
-  rootNotices?: readonly string[];
+  rootNotices?: readonly RootNoticeEntry[];
 }): boolean {
-  return (source.rootNotices ?? []).every((notice) => source.notices.includes(notice));
+  return (source.rootNotices ?? []).every((entry) =>
+    source.notices.includes(normalizeRootNotice(entry).to)
+  );
 }
 
 const externalSource = {
