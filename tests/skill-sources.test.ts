@@ -91,6 +91,12 @@ describe("skill provenance", () => {
       await sources([{ ...source, repository: badRepo }]);
       await expect(build()).rejects.toThrow("invalid fields");
     }
+    await sources([{ ...source, mode: "customized", rootNotices: ["LICENSE"] }]);
+    await expect(build()).rejects.toThrow("invalid fields");
+    await sources([
+      { ...source, mode: "customized", notices: ["NOTICE", "SKILL.md"], rootNotices: ["SKILL.md"] },
+    ]);
+    await expect(build()).rejects.toThrow("invalid fields");
     await sources([source]);
     await rm(upstream, { recursive: true });
     await symlink(path.join(skillsDir, "demo"), upstream);

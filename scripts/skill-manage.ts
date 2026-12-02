@@ -18,11 +18,13 @@ import { z } from "zod";
 import { buildCatalog, digestUpstreamSnapshot } from "./build-skills.ts";
 import {
   commitId,
+  hasAllRootNotices,
   licenseId,
   notices,
   readSkillSources,
   readUpstreamFolders,
   repositoryUrl,
+  rootNotices,
   skillId,
   skillPath,
   type ExternalSource,
@@ -40,15 +42,21 @@ import {
   type Snapshot,
 } from "./upstream-git.ts";
 
-const importOptions = z.strictObject({
-  id: skillId,
-  repo: repositoryUrl,
-  path: skillPath,
-  mode: z.enum(["tracked", "customized"]),
-  license: licenseId,
-  notices,
-  commit: commitId,
-});
+const importOptions = z
+  .strictObject({
+    id: skillId,
+    repo: repositoryUrl,
+    path: skillPath,
+    mode: z.enum(["tracked", "customized"]),
+    license: licenseId,
+    notices,
+    rootNotices: rootNotices.optional(),
+    commit: commitId,
+  })
+  .refine(hasAllRootNotices, {
+    path: ["rootNotices"],
+    message: "every rootNotices entry must appear in notices",
+  });
 
 const findOptions = z.strictObject({
   local: z.string().min(1),
@@ -507,7 +515,7 @@ export async function importSkill(root: string, input: unknown, resolve?: Resolv
       undefined,
       async (upstream) => {
         const commit = await upstream.verifyCommit(requested);
-        const baseline = await upstream.snapshot(commit, options.path);
+        const baseline = await upstream.snapshot(commit, options.path, options.rootNotices);
         await publish(
           root,
           lockDir,
@@ -547,7 +555,8 @@ export async function updateSkill(root: string, input: unknown, resolve?: Resolv
           commit,
           source.path,
           dryRun,
-          options.previewMaxBytes
+          options.previewMaxBytes,
+          source.rootNotices
         );
         if (commit === source.commit) {
           return {
@@ -558,7 +567,7 @@ export async function updateSkill(root: string, input: unknown, resolve?: Resolv
             applied: false,
           };
         }
-        const baseline = await upstream.snapshot(commit, source.path);
+        const baseline = await upstream.snapshot(commit, source.path, source.rootNotices);
         let approved = baseline;
         if (source.mode === "customized") {
           const upstreamDir = path.join(root, "upstream");
@@ -650,10 +659,20 @@ async function main() {
         mode: { type: "string" },
         license: { type: "string" },
         notices: { type: "string" },
+        "root-notices": { type: "string" },
         commit: { type: "string" },
       },
     });
-    const result = await importSkill(root, { ...values, notices: values.notices?.split(",") });
+    const result = await importSkill(root, {
+      id: values.id,
+      repo: values.repo,
+      path: values.path,
+      mode: values.mode,
+      license: values.license,
+      notices: values.notices?.split(","),
+      ...(values["root-notices"] ? { rootNotices: values["root-notices"].split(",") } : {}),
+      commit: values.commit,
+    });
     console.log(`Imported ${result.id} (${result.mode}) at ${result.commit}`);
   } else if (command === "update") {
     const { values } = parseArgs({

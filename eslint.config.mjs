@@ -3,7 +3,15 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: [".wrangler/**", "coverage/**", "dist/**", "generated/**", "node_modules/**"],
+    ignores: [
+      ".wrangler/**",
+      "coverage/**",
+      "dist/**",
+      "generated/**",
+      "node_modules/**",
+      "skills/**",
+      "upstream/**",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

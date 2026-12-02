@@ -64,7 +64,10 @@ export async function checkUpstreams(root: string, resolve?: ResolveRepository) 
               const { range, commits, diff } = await upstream.compare(
                 source.commit,
                 upstream.head,
-                source.path
+                source.path,
+                false,
+                undefined,
+                source.rootNotices
               );
               const exists = await upstream.matches(upstream.head, source.path);
               findings.push({

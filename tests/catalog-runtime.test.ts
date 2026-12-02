@@ -182,6 +182,7 @@ metadata:
   owner: test
   version: "2"
 allowed-tools: Read
+disable-model-invocation: true
 examples:
   - one
   - two
@@ -203,6 +204,7 @@ examples:
       compatibility: "First line.\nSecond line.",
       metadata: { owner: "test", version: "2" },
       "allowed-tools": "Read",
+      "disable-model-invocation": true,
       examples: ["one", "two"],
     });
     expect(await rpc("skills/get", { uri })).toEqual(expect.objectContaining({ skill: skills[0] }));
