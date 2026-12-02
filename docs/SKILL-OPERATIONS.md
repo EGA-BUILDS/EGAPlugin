@@ -4,20 +4,20 @@ This runbook defines the exact, repeatable procedures for adding owned skills, i
 
 ## Repository Layout
 
-| Path                  | Purpose                                                                             | Edit rules                                                                                                   |
-| --------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `skills/<id>/`        | Approved public skill files served over MCP                                         | Edit directly for `owned` and `customized` skills; never diverge from `upstream/<id>/` for `tracked` skills. |
-| `upstream/<id>/`      | Exact upstream baseline snapshot + required notices                                 | Managed only by `pnpm skills:import` / `pnpm skills:update`. Never hand-edit.                                |
-| `sources.json`        | Provenance, pinned 40-char commit SHA, SPDX license, notices, baseline digest, mode | Updated by CLI for external skills; add `{ "id": "<id>", "mode": "owned" }` for owned skills.                |
-| `upstreams.json`      | Public Git discovery watches for `pnpm skills:check` and weekly CI                  | Add `{ "name", "repository", "branch", "skillsRoot" }` when tracking a new upstream repo.                    |
-| `generated/skills.ts` | Deterministic build output (gitignored)                                             | Rebuilt via `pnpm build:skills`. Never commit.                                                               |
+| Path                  | Purpose                                                                             | Edit rules                                                                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skills/<id>/`        | Approved public skill files served over MCP                                         | Edit directly for `owned` and `customized` skills; never diverge from `upstream/<id>/` for `tracked` skills.                                                                                          |
+| `upstream/<id>/`      | Exact upstream baseline snapshot + required notices                                 | Managed only by `pnpm skills:import` / `pnpm skills:update`. Never hand-edit.                                                                                                                         |
+| `sources.json`        | Provenance, pinned 40-char commit SHA, SPDX license, notices, baseline digest, mode | Updated by CLI for external skills; add `{ "id": "<id>", "mode": "owned" }` for owned skills.                                                                                                         |
+| `upstreams.json`      | Public Git discovery watches for `pnpm skills:check` and weekly CI                  | Add a valid JSON entry such as `{"name": "example", "repository": "https://github.com/owner/repo", "branch": "main", "skillsRoot": "skills"}` (`branch` is optional; `skillsRoot` defaults to `"."`). |
+| `generated/skills.ts` | Deterministic build output (gitignored)                                             | Rebuilt via `pnpm build:skills`. Never commit.                                                                                                                                                        |
 
-## Core Invariants (Enforced by Build & Tests)
+## Core Invariants (Build Enforcement & Repo Policy)
 
-- **Skill ID & frontmatter:** Folder `<id>` must match frontmatter `name` (`1-64` chars, `^[a-z0-9]+(?:-[a-z0-9]+)*$`). `description` is `1-1024` chars. Optional non-core fields support strings, string arrays, and plain YAML booleans (no YAML tags or anchors).
-- **Files:** Regular non-executable (`100644`) UTF-8 files only. No dotfiles, symlinks, NUL bytes, or path traversal. Limits: `256 KiB` per file, `512` files per skill, `16 MiB` per skill/catalog.
-- **Notices & provenance:**
-  - External skills must pin an exact 40-char commit SHA on an approved public Git host.
+- **Skill ID & frontmatter (builder-enforced):** Folder `<id>` must match frontmatter `name` (`1-64` chars, `^[a-z0-9]+(?:-[a-z0-9]+)*$`). `description` is `1-1024` chars. Optional non-core fields support strings, string arrays, plain YAML booleans (no YAML tags or anchors), and a string-to-string `metadata` map.
+- **Files (builder-enforced + repo policy):** The builder enforces regular UTF-8 files with no dotfiles, symlinks, NUL bytes, or path traversal, within `256 KiB` per file, `512` files per skill, and `16 MiB` per skill/catalog. Repo hygiene policy additionally requires storing all published skill files as non-executable (`100644`) Git blobs.
+- **Notices & provenance (builder-enforced):**
+  - External skills in `sources.json` must pin a full lowercase hex commit SHA (40 or 64 chars) on an approved public Git host. The Deploy workflow (`.github/workflows/deploy.yml`) specifically requires an exact 40-char Git commit SHA.
   - Every target (`to`) in `rootNotices` must also appear in `notices`.
   - `SKILL.md` must exist inside the upstream skill folder and is forbidden as a root notice.
   - Required notice files (`LICENSE`, `NOTICE`, `CREDITS.md`, etc.) must remain byte-identical between `upstream/<id>/` and `skills/<id>/`.
@@ -62,13 +62,13 @@ Use this when adding one or more skills from a public Git repository.
 ### 2.1 Audit Upstream First (Read-Only)
 
 1. Inspect repository visibility (must be public), SPDX license, notice files, default branch, and exact 40-char `HEAD` SHA via `gh api` or a disposable bare clone with hooks disabled (`git -c core.hooksPath=/dev/null`). Never execute upstream scripts or hooks.
-2. If you already have an unpinned local copy, find its exact upstream base commit first:
+2. If you already have an unpinned local copy, run `skills:find-base` to locate an exact match or scored candidate commit, then inspect the match classification and diff to upstream `HEAD` before treating the SHA as provenance:
    ```bash
    pnpm skills:find-base --local <DIR> --repo <URL> --path <PATH> [--branch <BRANCH>]
    ```
 3. Audit every candidate skill file for:
    - Secrets, tokens, private paths, or personal data (reject or strip before import).
-   - Name collisions with existing skills in `skills/` (rename via `--id <new-id>` + `customized` mode if needed).
+   - Name collisions with existing skills in `skills/`. Note that `pnpm skills:import` validates the unchanged upstream `SKILL.md` under `--id` before local edits can run, so `--id` must match the upstream frontmatter `name`. If a collision requires renaming, either skip the colliding skill or stage the unmodified baseline under `upstream/<new-id>/`, update `skills/<new-id>/SKILL.md` frontmatter `name` to `<new-id>`, and record `mode: "customized"` with the computed `baselineDigest` in `sources.json` in a reviewed edit.
    - Direct dependencies and companion skills (check relative links like `../other-skill/SKILL.md`).
    - Tool/harness coupling incompatible with the owner's stack (**T3 Code, Codex, Antigravity, OpenCode** over remote HTTPS MCP — no Cursor, Grok Bot, or Claude Code).
 4. Decide `tracked` vs `customized` per skill:
@@ -181,32 +181,31 @@ Note: `eslint.config.mjs` and `.prettierignore` intentionally ignore `skills/**`
 ### 4.3 Owner Authorization, Merge & Live Deploy
 
 1. **Stop and obtain explicit owner authorization** before merging for release or deploying live (unless explicitly authorized in the current request).
-2. Merge the approved PR and capture the exact merged `main` commit SHA:
+2. Merge the approved PR guarded by its exact reviewed head SHA (`--match-head-commit`), then read and verify this PR's recorded merge commit SHA:
    ```bash
-   gh pr merge <PR_NUMBER> --repo EGA-BUILDS/EGAPlugin --merge --delete-branch
-   git checkout main
-   git pull --ff-only origin main
-   MAIN_SHA=$(git rev-parse HEAD)
+   gh pr merge <PR_NUMBER> --repo EGA-BUILDS/EGAPlugin --merge --delete-branch --match-head-commit <APPROVED_HEAD_SHA>
+   MERGE_SHA=$(gh pr view <PR_NUMBER> --repo EGA-BUILDS/EGAPlugin --json mergeCommit --jq .mergeCommit.oid)
+   git fetch origin main
+   test "$(git cat-file -t "$MERGE_SHA")" = "commit"
+   git checkout main && git pull --ff-only origin main
    ```
-3. Dispatch the GitHub Actions **Deploy** workflow pinned to that exact 40-char `main` commit:
+3. Dispatch the GitHub Actions **Deploy** workflow pinned to that exact 40-char recorded merge commit:
    ```bash
-   gh workflow run deploy.yml --repo EGA-BUILDS/EGAPlugin --ref main -f ref="$MAIN_SHA"
+   gh workflow run deploy.yml --repo EGA-BUILDS/EGAPlugin --ref main -f ref="$MERGE_SHA"
    ```
 4. Watch the Deploy run to completion and record the Run URL, deployed Worker URL, Cloudflare Worker Version ID, and bundle size.
 
-### 4.4 Live Production Acceptance Verification
+### 4.4 Live Production & Owner-Client Acceptance Verification
 
-Run the full 56-check live acceptance suite (**39 wire checks + 17 official `@modelcontextprotocol/client` checks**) against the deployed endpoint:
+1. Run the full 56-check live acceptance suite (**39 wire checks + 17 official `@modelcontextprotocol/client` checks**) against the deployed endpoint:
+   ```bash
+   MCP_TEST_URL="https://<deployed-worker-host>/mcp" \
+   ALLOWED_ORIGIN="https://<deployed-worker-host>" \
+   bash tests/protocol/run-local.sh
+   ```
+   Confirm:
+   - Wire suite: **39/39 PASS** (modern `2026-07-28`, legacy `2025-11-25`, pagination, `Origin` checks, `Cache-Control: no-store`, malformed cursors/JSON, and byte-exact SHA-256 verification of every published skill file).
+   - Official MCP client suite: **17/17 PASS** (native SEP-2640 resources and fallback tools `search_skills`, `get_skill`, `get_skill_file` byte-identical across all skills).
+2. Complete SPEC-001 §9 owner-client acceptance: from the owner's MCP client, connect anonymously to the deployed `/mcp` URL, discover and retrieve the changed skill(s), confirm that the instructions and file digests match the reviewed release commit, verify fallback tools (`search_skills`, `get_skill`, `get_skill_file`) when applicable, and record the client result.
 
-```bash
-MCP_TEST_URL="https://<deployed-worker-host>/mcp" \
-ALLOWED_ORIGIN="https://<deployed-worker-host>" \
-bash tests/protocol/run-local.sh
-```
-
-Confirm:
-
-- Wire suite: **39/39 PASS** (modern `2026-07-28`, legacy `2025-11-25`, pagination, `Origin` checks, `Cache-Control: no-store`, malformed cursors/JSON, and byte-exact SHA-256 verification of every published skill file).
-- Official MCP client suite: **17/17 PASS** (native SEP-2640 resources and fallback tools `search_skills`, `get_skill`, `get_skill_file` byte-identical across all skills).
-
-Report the PR URL, `main` commit SHA, independent review verdict link, Deploy run URL, Cloudflare Worker Version ID, and live acceptance results.
+Report the PR URL, recorded merge commit SHA, independent review verdict link, Deploy run URL, Cloudflare Worker Version ID, live suite results, and owner-client verification result.
