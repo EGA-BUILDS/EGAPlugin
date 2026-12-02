@@ -221,6 +221,7 @@ export function parseFrontmatter(markdown: string): CatalogFrontmatter {
   const fields: Record<string, CatalogFrontmatter[string]> = {};
   for (const { key, value } of doc.contents.items) {
     const field = readYamlKey(key);
+    const isCoreString = ["name", "description", "license", "compatibility"].includes(field);
     if (field === "metadata") {
       if (!isMap(value) || value.anchor !== undefined || value.tag !== undefined) {
         fail(FRONTMATTER_LOCATION, '"metadata" must be a string-to-string mapping');
@@ -232,12 +233,20 @@ export function parseFrontmatter(markdown: string): CatalogFrontmatter {
         ])
       );
     } else if (
+      !isCoreString &&
       isSeq(value) &&
       value.anchor === undefined &&
-      value.tag === undefined &&
-      !["name", "description", "license", "compatibility"].includes(field)
+      value.tag === undefined
     ) {
       fields[field] = value.items.map((item) => readYamlString(item, field));
+    } else if (
+      !isCoreString &&
+      isScalar(value) &&
+      value.anchor === undefined &&
+      value.tag === undefined &&
+      typeof value.value === "boolean"
+    ) {
+      fields[field] = value.value;
     } else {
       fields[field] = readYamlString(value, field);
     }

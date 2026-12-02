@@ -163,10 +163,14 @@ async function openUpstream(directory: string, branch: string | undefined, allow
       next: string,
       folder: string,
       patch = false,
-      maxPatchBytes = 256 * 1024
+      maxPatchBytes = 256 * 1024,
+      rootNotices?: readonly string[]
     ) {
       const range = `${old}..${next}`;
-      const spec = folder === "." ? [] : [`:(literal)${folder}`];
+      const spec =
+        folder === "."
+          ? []
+          : [`:(literal)${folder}`, ...(rootNotices ?? []).map((notice) => `:(literal)${notice}`)];
       const subjects = await output("log", "--format=%H %s", range, "--", ...spec);
       const diffArgs = [
         "diff",
@@ -188,19 +192,23 @@ async function openUpstream(directory: string, branch: string | undefined, allow
         diffTruncated: truncated,
       };
     },
-    async snapshot(commit: string, folder: string): Promise<Snapshot> {
+    async snapshot(
+      commit: string,
+      folder: string,
+      rootNotices?: readonly string[]
+    ): Promise<Snapshot> {
       const files: Snapshot = new Map();
       const listing = await git(directory, ["ls-tree", "-r", "-l", "-z", tree(commit, folder)]);
       let bytes = 0;
-      for (const record of listing.toString("utf8").split("\0")) {
-        if (!record) continue;
+      const addRecord = async (record: string, expectedPath?: string) => {
         const match = /^100(?:644|755) blob ([a-f0-9]+) +([0-9]+)\t([^\n]+)$/u.exec(record);
         if (
           !match?.[1] ||
           !match[2] ||
           !match[3] ||
           !relativePath.safeParse(match[3]).success ||
-          match[3].includes("\uFFFD")
+          match[3].includes("\uFFFD") ||
+          (expectedPath !== undefined && match[3] !== expectedPath)
         )
           throw new UnsupportedSnapshotError(
             `Unsupported upstream tree entry: ${JSON.stringify(record)}`
@@ -214,6 +222,30 @@ async function openUpstream(directory: string, branch: string | undefined, allow
         )
           throw new UnsupportedSnapshotError("Upstream snapshot exceeds catalog limits");
         files.set(match[3], await git(directory, ["cat-file", "blob", match[1]]));
+      };
+      for (const record of listing.toString("utf8").split("\0")) {
+        if (!record) continue;
+        await addRecord(record);
+      }
+      for (const notice of rootNotices ?? []) {
+        if (files.has(notice)) {
+          throw new UnsupportedSnapshotError(
+            `Root notice conflicts with existing skill file: ${notice}`
+          );
+        }
+        const rootListing = await git(directory, [
+          "ls-tree",
+          "-l",
+          "-z",
+          commit,
+          "--",
+          `:(literal)${notice}`,
+        ]);
+        const records = rootListing.toString("utf8").split("\0").filter(Boolean);
+        if (records.length !== 1 || !records[0]) {
+          throw new UnsupportedSnapshotError(`Missing root notice ${notice} in ${commit}`);
+        }
+        await addRecord(records[0], notice);
       }
       if (!files.has("SKILL.md"))
         throw new UnsupportedSnapshotError(`No SKILL.md at ${folder} in ${commit}`);

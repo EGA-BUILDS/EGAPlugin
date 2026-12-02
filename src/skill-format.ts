@@ -1,7 +1,7 @@
 export const MAX_SKILL_PATH = 300;
 
 export type CatalogFrontmatter = Readonly<
-  Record<string, string | readonly string[] | Readonly<Record<string, string>>>
+  Record<string, string | boolean | readonly string[] | Readonly<Record<string, string>>>
 > & {
   readonly name: string;
   readonly description: string;

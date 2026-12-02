@@ -1,1 +1,303 @@
-[{ "id": "egaplugin-rollout", "mode": "owned" }]
+[
+  {
+    "id": "egaplugin-rollout",
+    "mode": "owned"
+  },
+  {
+    "id": "grill-with-docs",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/grill-with-docs",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:edda7a924e6c5f4d10258fd1f2da23fb407fb93aeca1e22128e5f01c70c0736a",
+    "mode": "tracked"
+  },
+  {
+    "id": "domain-modeling",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/domain-modeling",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:183ba968334e2c4d02a024644efbdc84cdaa765b701542d44a3092d067b7014f",
+    "mode": "tracked"
+  },
+  {
+    "id": "to-spec",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/to-spec",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:cd9902a5a57f7e4855a77f79292ceaee999dee5ccd82d8ad603b45614caa63f2",
+    "mode": "tracked"
+  },
+  {
+    "id": "to-tickets",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/to-tickets",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:bb875fe36b06ee6f9c40f35404391286763c280a7a703c61021382e2dcb5feea",
+    "mode": "tracked"
+  },
+  {
+    "id": "implement",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/implement",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:436f164dd336c9193b4dad4dbbde1fe657b15d7bc03cc5fa62d5268afb0e7ab3",
+    "mode": "tracked"
+  },
+  {
+    "id": "implement-spec",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/implement-spec",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:28d0b1feac697e1f27d845d158e624dc79c5ddb4f4beba5c6a0b17e9edf3e32a",
+    "mode": "tracked"
+  },
+  {
+    "id": "tdd",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/tdd",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:f3bde7d083345c4eaf4734fde7055c17fd33f10c1d0471db5bc07e0358b489e6",
+    "mode": "tracked"
+  },
+  {
+    "id": "codebase-design",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/codebase-design",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:cf854bb13d3d14821da31112e5a2eb2c211635872feee668b954475eca43318e",
+    "mode": "tracked"
+  },
+  {
+    "id": "improve-codebase-architecture",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/improve-codebase-architecture",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:efcf1488294feb9d08e77d9f0ce13eea5c20b0508b8434dc8d3218d36cd850d3",
+    "mode": "tracked"
+  },
+  {
+    "id": "diagnosing-bugs",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/diagnosing-bugs",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:08b26a13829bb8fce4133767f13b0c4e51a06855bf55e31f9c8f4e56937b823a",
+    "mode": "tracked"
+  },
+  {
+    "id": "prototype",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/prototype",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:c7a36648c4b5ebed7ec0878e224a7c2ebbc4278d9923c868e09e2549b2b59d45",
+    "mode": "tracked"
+  },
+  {
+    "id": "research",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/research",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:fedbc8e94b86787ff9e39e408f02692b42a748519d6029060787ae371f31b641",
+    "mode": "tracked"
+  },
+  {
+    "id": "retro",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/retro",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:01ea52df693dacdf8c7eb32d555f445a348419885e986ca5f01f8c6dcbe9eebc",
+    "mode": "tracked"
+  },
+  {
+    "id": "triage",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/triage",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:6ef58e5bbe1426ebebfe6869cfb1f07d3b15bb5cfbaedd60bb42819ea160510e",
+    "mode": "tracked"
+  },
+  {
+    "id": "wayfinder",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/wayfinder",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:78f265914a7d62fabf1c946c89bd217fe3dea43bcf49c0bd634b9355d61374ec",
+    "mode": "tracked"
+  },
+  {
+    "id": "wizard",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/wizard",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:322076c44a4277f78feeed3cae3c9ded54fd7b5beccd88b3e447898452b9912b",
+    "mode": "tracked"
+  },
+  {
+    "id": "grilling",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/productivity/grilling",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:d7e7d8e70f894cb63db15d8926c6d02ac43c9ec8db22839abb17793f7c7d126b",
+    "mode": "tracked"
+  },
+  {
+    "id": "grill-me",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/productivity/grill-me",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:b5bafa2c305a7ad24e472778ff20f83fae14350bb5293635c9535869b4eefe71",
+    "mode": "tracked"
+  },
+  {
+    "id": "handoff",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/productivity/handoff",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:ae0d286a51127c64ad352fb395e546bd5312ece606ac26865515e2a1af906f80",
+    "mode": "tracked"
+  },
+  {
+    "id": "teach",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/productivity/teach",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:644b4beb488e293fe43982cf76c76b2058dccca49e0f2b8f4087d803b16b72db",
+    "mode": "tracked"
+  },
+  {
+    "id": "wait-what",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/productivity/wait-what",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:76598503e01fda18930a9a97ce85106def0614e032356ebcdd2c0488e00f6dc1",
+    "mode": "tracked"
+  },
+  {
+    "id": "writing-for-agents",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/productivity/writing-for-agents",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:5907b8fef07d8da494f2ebfd2ec2e6888f9bf51ba1dc23d1e390a9f980a8aeda",
+    "mode": "tracked"
+  },
+  {
+    "id": "loop-me",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/in-progress/loop-me",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:358b6bbeec5202e2599019c889d031e0c0a7b2743d89d07bc2b8823666dcf3e2",
+    "mode": "tracked"
+  },
+  {
+    "id": "perfect-docs",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/in-progress/perfect-docs",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:a2a1218f1c1d2ccf28fa633a3424e97fba60d54e947a8bbe7f23d33057307aa9",
+    "mode": "tracked"
+  },
+  {
+    "id": "setup-ts-deep-modules",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/in-progress/setup-ts-deep-modules",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:9b6222343a44b0bc648a4982bfd144a099d9075b1cdfb43ab5653f5fde7332ea",
+    "mode": "tracked"
+  },
+  {
+    "id": "writing-fragments",
+    "path": "skills/in-progress/writing-fragments",
+    "mode": "tracked",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "repository": "https://github.com/mattpocock/skills",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "baselineDigest": "sha256:409e88fb0cc47a578a75ba21d94b5ec02a4a702ab29876ef9a8331bd8ea39f98"
+  },
+  {
+    "id": "pr",
+    "mode": "customized",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/pr",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:0806931a93a9baa9963d734ef3bacbb0049635dc7e8c295979629b79d2e5abc8"
+  }
+]

@@ -51,6 +51,7 @@ const externalSource = {
   commit: commitId,
   license: z.string().trim().min(1).max(256),
   notices,
+  rootNotices: notices.optional(),
   baselineDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
 };
 

@@ -295,6 +295,42 @@ describe("catalog import", () => {
     expect(await sources()).toBe("[]\n");
     await expect(readFile(own("SKILL.md"))).rejects.toMatchObject({ code: "ENOENT" });
   });
+
+  it("imports and updates a skill using repo-root notices", async () => {
+    const rootSkillPath = "packages/root-licensed";
+    await mkdir(path.join(checkout, rootSkillPath), { recursive: true });
+    await writeFile(path.join(checkout, "LICENSE"), "Root MIT License v1\n");
+    await writeFile(
+      path.join(checkout, rootSkillPath, "SKILL.md"),
+      "---\nname: root-licensed\ndescription: Skill with root license.\n---\nBody.\n"
+    );
+    const first = commit("Add root-licensed skill");
+    await importSkill(
+      root,
+      {
+        id: "root-licensed",
+        repo: repository,
+        path: rootSkillPath,
+        mode: "tracked",
+        license: "MIT",
+        notices: ["LICENSE"],
+        rootNotices: ["LICENSE"],
+        commit: first,
+      },
+      local
+    );
+    expect(await readFile(path.join(root, "skills", "root-licensed", "LICENSE"), "utf8")).toBe(
+      "Root MIT License v1\n"
+    );
+    await writeFile(path.join(checkout, "LICENSE"), "Root MIT License v2\n");
+    const second = commit("Update root license");
+    expect(await updateSkill(root, { id: "root-licensed", commit: second }, local)).toMatchObject({
+      applied: true,
+    });
+    expect(await readFile(path.join(root, "skills", "root-licensed", "LICENSE"), "utf8")).toBe(
+      "Root MIT License v2\n"
+    );
+  });
 });
 
 describe("catalog updates", () => {
