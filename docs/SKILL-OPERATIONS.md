@@ -4,13 +4,13 @@ This runbook defines the exact, repeatable procedures for adding owned skills, i
 
 ## Repository Layout
 
-| Path                  | Purpose                                                                             | Edit rules                                                                                                                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `skills/<id>/`        | Approved public skill files served over MCP                                         | Edit directly for `owned` and `customized` skills; never diverge from `upstream/<id>/` for `tracked` skills.                                                                                          |
-| `upstream/<id>/`      | Exact upstream baseline snapshot + required notices                                 | Managed only by `pnpm skills:import` / `pnpm skills:update`. Never hand-edit.                                                                                                                         |
-| `sources.json`        | Provenance, pinned 40-char commit SHA, SPDX license, notices, baseline digest, mode | Updated by CLI for external skills; add `{ "id": "<id>", "mode": "owned" }` for owned skills.                                                                                                         |
-| `upstreams.json`      | Public Git discovery watches for `pnpm skills:check` and weekly CI                  | Add a valid JSON entry such as `{"name": "example", "repository": "https://github.com/owner/repo", "branch": "main", "skillsRoot": "skills"}` (`branch` is optional; `skillsRoot` defaults to `"."`). |
-| `generated/skills.ts` | Deterministic build output (gitignored)                                             | Rebuilt via `pnpm build:skills`. Never commit.                                                                                                                                                        |
+| Path                  | Purpose                                                                                               | Edit rules                                                                                                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skills/<id>/`        | Approved public skill files served over MCP                                                           | Edit directly for `owned` and `customized` skills; never diverge from `upstream/<id>/` for `tracked` skills.                                                                                          |
+| `upstream/<id>/`      | Exact upstream baseline snapshot + required notices                                                   | Managed only by `pnpm skills:import` / `pnpm skills:update`. Never hand-edit.                                                                                                                         |
+| `sources.json`        | Provenance, pinned full commit SHA (40 or 64 hex chars), SPDX license, notices, baseline digest, mode | Updated by CLI for external skills; add `{ "id": "<id>", "mode": "owned" }` for owned skills.                                                                                                         |
+| `upstreams.json`      | Public Git discovery watches for `pnpm skills:check` and weekly CI                                    | Add a valid JSON entry such as `{"name": "example", "repository": "https://github.com/owner/repo", "branch": "main", "skillsRoot": "skills"}` (`branch` is optional; `skillsRoot` defaults to `"."`). |
+| `generated/skills.ts` | Deterministic build output (gitignored)                                                               | Rebuilt via `pnpm build:skills`. Never commit.                                                                                                                                                        |
 
 ## Core Invariants (Build Enforcement & Repo Policy)
 
@@ -181,19 +181,19 @@ Note: `eslint.config.mjs` and `.prettierignore` intentionally ignore `skills/**`
 ### 4.3 Owner Authorization, Merge & Live Deploy
 
 1. **Stop and obtain explicit owner authorization** before merging for release or deploying live (unless explicitly authorized in the current request).
-2. Merge the approved PR guarded by its exact reviewed head SHA (`--match-head-commit`), then read and verify this PR's recorded merge commit SHA:
+2. Merge the approved PR guarded by its exact reviewed head SHA (`--match-head-commit`), verify that this PR's recorded `mergeCommit.oid` is a 40-character lowercase hex commit reachable from `origin/main`, and only then dispatch the GitHub Actions **Deploy** workflow:
    ```bash
+   set -euo pipefail
    gh pr merge <PR_NUMBER> --repo EGA-BUILDS/EGAPlugin --merge --delete-branch --match-head-commit <APPROVED_HEAD_SHA>
    MERGE_SHA=$(gh pr view <PR_NUMBER> --repo EGA-BUILDS/EGAPlugin --json mergeCommit --jq .mergeCommit.oid)
+   [[ "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]]
    git fetch origin main
    test "$(git cat-file -t "$MERGE_SHA")" = "commit"
+   git merge-base --is-ancestor "$MERGE_SHA" origin/main
    git checkout main && git pull --ff-only origin main
-   ```
-3. Dispatch the GitHub Actions **Deploy** workflow pinned to that exact 40-char recorded merge commit:
-   ```bash
    gh workflow run deploy.yml --repo EGA-BUILDS/EGAPlugin --ref main -f ref="$MERGE_SHA"
    ```
-4. Watch the Deploy run to completion and record the Run URL, deployed Worker URL, Cloudflare Worker Version ID, and bundle size.
+3. Watch the Deploy run to completion and record the Run URL, deployed Worker URL, Cloudflare Worker Version ID, and bundle size.
 
 ### 4.4 Live Production & Owner-Client Acceptance Verification
 
