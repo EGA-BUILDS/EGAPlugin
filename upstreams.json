@@ -22,5 +22,11 @@
     "repository": "https://github.com/cursor/plugins",
     "branch": "main",
     "skillsRoot": "pstack/skills"
+  },
+  {
+    "name": "t3dotgg-tstack",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "branch": "main",
+    "skillsRoot": "skills"
   }
 ]
