@@ -280,24 +280,46 @@
   },
   {
     "id": "writing-fragments",
+    "repository": "https://github.com/mattpocock/skills",
     "path": "skills/in-progress/writing-fragments",
-    "mode": "tracked",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
     "license": "MIT",
     "notices": ["LICENSE"],
     "rootNotices": ["LICENSE"],
-    "repository": "https://github.com/mattpocock/skills",
-    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
-    "baselineDigest": "sha256:409e88fb0cc47a578a75ba21d94b5ec02a4a702ab29876ef9a8331bd8ea39f98"
+    "baselineDigest": "sha256:409e88fb0cc47a578a75ba21d94b5ec02a4a702ab29876ef9a8331bd8ea39f98",
+    "mode": "tracked"
   },
   {
     "id": "pr",
-    "mode": "customized",
     "repository": "https://github.com/mattpocock/skills",
     "path": "skills/engineering/pr",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
     "license": "MIT",
     "notices": ["LICENSE", "CREDITS.md"],
     "rootNotices": ["LICENSE"],
-    "baselineDigest": "sha256:0806931a93a9baa9963d734ef3bacbb0049635dc7e8c295979629b79d2e5abc8"
+    "baselineDigest": "sha256:0806931a93a9baa9963d734ef3bacbb0049635dc7e8c295979629b79d2e5abc8",
+    "mode": "customized"
+  },
+  {
+    "id": "code-review",
+    "repository": "https://github.com/mattpocock/skills",
+    "path": "skills/engineering/code-review",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:ed127ec53dbbcd8c1f5ba95ab0c537cda8b122a9597ec7f433f6e3e35455d58a",
+    "mode": "tracked"
+  },
+  {
+    "id": "setup-matt-pocock-skills",
+    "path": "skills/engineering/setup-matt-pocock-skills",
+    "mode": "tracked",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "repository": "https://github.com/mattpocock/skills",
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "baselineDigest": "sha256:ebbb8c19c1bb7bfe4ba96de2a162804559fa07116e4ff4bbc5ecdf03fcbdaf4d"
   }
 ]
