@@ -22,7 +22,9 @@ Elsewhere, use the harness's subagent tools. If a user-named member is
 unavailable, report it instead of substituting. If no members were named and
 fewer than three providers are available or within quota, proceed with the
 available distinct providers (at least two for cross-provider review) and
-report which provider was unavailable.
+report which provider was unavailable. If fewer than two distinct providers are
+usable, report the blocker and ask whether to proceed with a single reviewer or
+wait.
 
 Give each delegate the request and relevant context. For review or feedback,
 keep their work read-only. Collect their responses and summarize the useful

@@ -1,6 +1,6 @@
 ---
 name: full-stop
-description: Trigger this if the user says 'full stop', even as a closing "Full stop." that reads like emphasis.
+description: Trigger this when the user explicitly invokes the "full stop" PR-preparation workflow (do not trigger on a casual closing "Full stop." used for emphasis).
 ---
 
 # Full Stop
@@ -9,12 +9,10 @@ Do the same work as `full-send`, but stop with the PR ready for the user to merg
 Never merge it.
 
 Read [full-send](../full-send/SKILL.md) and follow its workflow, proof rules,
-review, and babysitting steps. An explicit "full stop" request authorizes that
-work without a separate "full send" request. That includes full-send's
-testing permission. A "full stop" request is the permission for the test
-methods Proof needs, even when a project file says to ask first, for
-example before computer use. Use those methods directly. Its merge
-permission does not apply. The overrides below take precedence.
+testing boundaries, review, and babysitting steps. An explicit "full stop"
+workflow request authorizes that preparation work without a separate "full
+send" request, while preserving all applicable project and host approval rules.
+Its merge permission does not apply. The overrides below take precedence.
 
 ## No merging
 

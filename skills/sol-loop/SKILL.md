@@ -57,9 +57,11 @@ a native Sol subagent and keep its ID. If Sol is unavailable or quota-limited:
 when the user explicitly asked for "sol loop", report the blocker and ask
 before substituting; when invoked as the review step of an unattended workflow
 (such as `full-send` or `full-stop`), fall back to the strongest available
-cross-vendor reviewer from `orchestrator_capabilities`, record the actual
+cross-vendor reviewer from `orchestrator_capabilities` in T3 Code or from the
+active harness's model discovery mechanism outside T3, record the actual
 provider and model used in the ledger, and note the fallback in the PR summary
-and final report.
+and final report. If the active harness cannot supply an alternative reviewer,
+report the blocker.
 
 Do not edit scoped files while review runs. Wait for the notice. Do not
 poll or start a second reviewer. Timeout, error, or no reply is not

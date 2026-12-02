@@ -37,26 +37,37 @@ branch conflicts.
 
 ### Everywhere else: `pr-wait`
 
-Wait with `scripts/pr-wait`. If this skill is installed locally, run `scripts/pr-wait`
-by its absolute path. If this skill was loaded over remote MCP without a local skill
-directory, read `scripts/pr-wait` via `get_skill_file` (or `resources/read`) and run
-it with `python3` (for example from a temporary file or via `python3 -`), or fall back
-to `gh pr checks --watch` if Python is unavailable.
+Wait with `scripts/pr-wait`. Before running `scripts/pr-wait` from either a
+local install or remote MCP, verify its requested resource URI
+(`skill://babysit-pr/scripts/pr-wait`) and SHA-256 digest against the skill
+manifest, and follow the host's execution approval and sandbox rules.
+
+- **Local install:** Git stores `scripts/pr-wait` as a non-executable file
+  (`100644`), so invoke it with `python3`:
 
 ```bash
-pr-wait <pr> [--repo owner/name] [--until green|ready|any-change]
+python3 /absolute/path/to/scripts/pr-wait <pr> [--repo owner/name] [--until green|ready|any-change]
 ```
 
+- **Remote MCP (no local skill directory):** read `scripts/pr-wait` via
+  `get_skill_file` (or `resources/read`), verify the returned bytes match the
+  manifest SHA-256 digest, and run the verified bytes with `python3` (for
+  example from a temporary file or via `python3 -`), or fall back to
+  `gh pr checks --watch` if Python or script execution is unavailable.
+
 It prints one line per real event. It exits 0 when the `--until` condition is
-met or the PR merges, 1 when it needs you (a required check failed, conflicts,
-unresolved threads, PR closed), and 2 on bad input.
+met, the PR merges, or (for `green`) no gating checks register within the
+bounded startup window (3 consecutive empty polls on the same head). It exits 1
+when it needs you (a required check failed, conflicts, unresolved threads, PR
+closed, or `ready` sees neither gating checks nor Greptile/Macroscope within
+the bounded window), and 2 on bad input.
 
 - `green`: required checks green (recommended when the repo does not run
   Greptile or Macroscope; check unresolved threads and `BEHIND` state yourself
   before calling the PR ready).
 - `ready` (script default): required checks green, Greptile or Macroscope
   reviewed the head, and no unresolved threads. Only use `ready` on repos that
-  actually run Greptile or Macroscope — otherwise `pr-wait` waits indefinitely.
+  actually run Greptile or Macroscope.
 - `any-change`: exit on the first event.
 
 Run it as one long-running command so it exits on its own when an event arrives

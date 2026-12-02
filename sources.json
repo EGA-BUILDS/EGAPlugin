@@ -870,7 +870,7 @@
     "notices": ["LICENSE"],
     "rootNotices": ["LICENSE"],
     "baselineDigest": "sha256:14230a6252951299f1198f2e1da68133e99cc10859686694bbf00e3f0c050715",
-    "mode": "tracked"
+    "mode": "customized"
   },
   {
     "id": "leaving-pr-comments",

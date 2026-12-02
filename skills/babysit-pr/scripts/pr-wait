@@ -68,6 +68,9 @@ STATE_DIR = Path.home() / ".local" / "state" / "pr-wait"
 # instead of replaying hours of comments as new events.
 STALE_STATE_SECONDS = 6 * 3600
 MAX_FAILED_POLLS = 10
+# Bounded startup grace for checks still registering after a push before
+# treating an empty gate as having no gating checks configured.
+EMPTY_GATE_POLLS = 3
 TRANSIENT = re.compile(
     r"HTTP (5\d\d|429)|rate limit|timed? ?out|connection (reset|refused)|EOF|"
     r"temporar|could not resolve host|TLS handshake|Something went wrong",
@@ -260,6 +263,8 @@ class Watcher:
         self.required: set[str] | None = None
         self.prev_snapshot: list[tuple[str, str]] | None = None
         self.pr_files: dict[str, set[str]] = {}
+        self.empty_gate_head: str | None = None
+        self.empty_gate_polls = 0
 
     def load(self) -> Json | None:
         try:
@@ -366,6 +371,15 @@ class Watcher:
         # gates except the review bots' own checks.
         gate = self.required or {name for name in checks if not bot_name(name)}
         label = "required check" if self.required else "check"
+        if gate:
+            self.empty_gate_head = None
+            self.empty_gate_polls = 0
+        elif self.empty_gate_head != head:
+            self.empty_gate_head = head
+            self.empty_gate_polls = 1
+        else:
+            self.empty_gate_polls += 1
+        no_gating_checks = not gate and self.empty_gate_polls >= EMPTY_GATE_POLLS
 
         def bucket(name: str) -> str:
             return checks[name]["bucket"] if name in checks else "pending"
@@ -377,7 +391,7 @@ class Watcher:
                 fail_lines.append(f"{label} failed: {name} {link}")
                 self.emit(f"fail:{head}:{name}:{link}", fail_lines[-1])
         watched = {name: c for name, c in checks.items() if bot_name(name) not in ADVISORY_BOTS}
-        gate_done = bool(gate) and all(bucket(n) != "pending" for n in gate)
+        gate_done = (bool(gate) and all(bucket(n) != "pending" for n in gate)) or no_gating_checks
         all_done = gate_done and all(c["bucket"] != "pending" for c in watched.values())
         # Checks appear a few seconds after a push. Two identical polls in a row
         # guard against calling a half-registered set of checks finished.
@@ -502,6 +516,8 @@ class Watcher:
                 self.finish(1, fail_lines)
             if green and self.until == "green":
                 self.reported.add(checks_key)
+                if no_gating_checks:
+                    self.finish(0, [f"no gating checks on {short}: {summary}{self.behind(base, base_oid, head)}"])
                 self.finish(0, [f"green on {short}: {summary}{self.behind(base, base_oid, head)}"])
             # ready waits for Greptile or Macroscope, never for CodeRabbit.
             if green and reviewed:
@@ -510,7 +526,14 @@ class Watcher:
                 if merge_state == "BEHIND":
                     self.finish(1, [behind_line])
                 self.reported.add(checks_key)
+                if no_gating_checks:
+                    self.finish(0, [f"ready on {short} (no gating checks): {summary}{self.behind(base, base_oid, head)}"])
                 self.finish(0, [f"ready on {short}: {summary}{self.behind(base, base_oid, head)}"])
+            if no_gating_checks and self.until == "ready" and not any(b in bot_status for b in GATING_BOTS):
+                self.finish(
+                    1,
+                    [f"no gating checks or Greptile/Macroscope review detected on {short}; re-run with --until green or --until any-change"],
+                )
         if all_done and (stable or self.baseline):
             self.emit(checks_key, f"checks finished on {short}: {summary}")
         if self.until == "any-change" and self.events:

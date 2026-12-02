@@ -17,28 +17,25 @@ The user grants you permission to:
 
 - Merge the PR once the merge gate passes.
 - Force-push the PR's own branch with `--force-with-lease` after a rebase.
-- Use the test methods that Proof needs, without asking first.
+- Run verification and test methods that Proof needs when permitted by the
+  repository and host.
 
-## Testing permission
+## Testing boundaries
 
-A "full send" request is the permission. If a project file or other
-instruction says to ask before a test method, or to leave testing to the
-user, this request replaces that rule for this task.
+A "full send" request authorizes running already-permitted repository checks
+and direct proof methods without redundant conversational check-ins. List every
+verification method used in the report.
 
-That includes ask-first rules for computer use, browser automation,
-simulators and devices, running the app or a dev server, screenshots, and
-visual checks. Use the method that gives direct proof. List it in the
-report.
+It does **not** override repository or project approval rules, and it never
+bypasses host or system approval and sandbox prompts. Follow all project rules
+that name the required command, fixture, check, or approval gate. If a project
+file or host policy requires explicit user approval before a test method (for
+example computer use, browser automation, simulators, devices, or running
+external services), use another permitted method that directly proves the
+change, or ask the user before running the gated method.
 
-Rules about how to test still apply. Follow rules that name the correct
-command, fixture, or check. This permission only removes the ask-first or
-leave-it-to-the-user step. If a preferred method cannot prove the change,
-use a gated method under this permission.
-
-It covers only the tests needed for this task. It does not add permission
-for the steps under "Asking the user", such as production changes or data
-deletion. It also does not bypass a harness or system approval prompt if
-one appears.
+It also does not add permission for the steps under "Asking the user", such as
+production changes or data deletion.
 
 ## Steps
 
@@ -103,9 +100,9 @@ review" if you have high confidence in your changes.
 
 A question in a normal message goes unseen, and the thread looks done. To ask
 the user something, use the harness's interactive question tool (for example
-`ask_question` or `request_user_input`) so the thread shows that it is waiting.
-Put all the context in the question: the PR link, what blocks you, and the
-options with your recommendation first.
+`request_user_input` or the active harness's question tool) so the thread shows
+that it is waiting. Put all the context in the question: the PR link, what
+blocks you, and the options with your recommendation first.
 
 Ask only when you cannot continue alone:
 
