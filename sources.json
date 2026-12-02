@@ -296,7 +296,7 @@
     "path": "skills/engineering/pr",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
     "license": "MIT",
-    "notices": ["LICENSE"],
+    "notices": ["LICENSE", "CREDITS.md"],
     "rootNotices": ["LICENSE"],
     "baselineDigest": "sha256:0806931a93a9baa9963d734ef3bacbb0049635dc7e8c295979629b79d2e5abc8"
   }

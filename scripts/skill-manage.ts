@@ -18,11 +18,13 @@ import { z } from "zod";
 import { buildCatalog, digestUpstreamSnapshot } from "./build-skills.ts";
 import {
   commitId,
+  hasAllRootNotices,
   licenseId,
   notices,
   readSkillSources,
   readUpstreamFolders,
   repositoryUrl,
+  rootNotices,
   skillId,
   skillPath,
   type ExternalSource,
@@ -40,16 +42,21 @@ import {
   type Snapshot,
 } from "./upstream-git.ts";
 
-const importOptions = z.strictObject({
-  id: skillId,
-  repo: repositoryUrl,
-  path: skillPath,
-  mode: z.enum(["tracked", "customized"]),
-  license: licenseId,
-  notices,
-  rootNotices: notices.optional(),
-  commit: commitId,
-});
+const importOptions = z
+  .strictObject({
+    id: skillId,
+    repo: repositoryUrl,
+    path: skillPath,
+    mode: z.enum(["tracked", "customized"]),
+    license: licenseId,
+    notices,
+    rootNotices: rootNotices.optional(),
+    commit: commitId,
+  })
+  .refine(hasAllRootNotices, {
+    path: ["rootNotices"],
+    message: "every rootNotices entry must appear in notices",
+  });
 
 const findOptions = z.strictObject({
   local: z.string().min(1),

@@ -227,7 +227,12 @@ async function openUpstream(directory: string, branch: string | undefined, allow
         if (!record) continue;
         await addRecord(record);
       }
+      if (!files.has("SKILL.md"))
+        throw new UnsupportedSnapshotError(`No SKILL.md at ${folder} in ${commit}`);
       for (const notice of rootNotices ?? []) {
+        if (notice === "SKILL.md") {
+          throw new UnsupportedSnapshotError("SKILL.md cannot be a root notice");
+        }
         if (files.has(notice)) {
           throw new UnsupportedSnapshotError(
             `Root notice conflicts with existing skill file: ${notice}`
@@ -247,8 +252,6 @@ async function openUpstream(directory: string, branch: string | undefined, allow
         }
         await addRecord(records[0], notice);
       }
-      if (!files.has("SKILL.md"))
-        throw new UnsupportedSnapshotError(`No SKILL.md at ${folder} in ${commit}`);
       return files;
     },
   };

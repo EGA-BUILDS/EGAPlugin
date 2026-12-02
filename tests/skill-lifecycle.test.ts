@@ -330,6 +330,38 @@ describe("catalog import", () => {
     expect(await readFile(path.join(root, "skills", "root-licensed", "LICENSE"), "utf8")).toBe(
       "Root MIT License v2\n"
     );
+    await expect(
+      importSkill(
+        root,
+        {
+          id: "root-omitted-notice",
+          repo: repository,
+          path: rootSkillPath,
+          mode: "customized",
+          license: "MIT",
+          notices: ["NOTICE"],
+          rootNotices: ["LICENSE"],
+          commit: second,
+        },
+        local
+      )
+    ).rejects.toThrow("every rootNotices entry must appear in notices");
+    await expect(
+      importSkill(
+        root,
+        {
+          id: "root-skill-md",
+          repo: repository,
+          path: rootSkillPath,
+          mode: "tracked",
+          license: "MIT",
+          notices: ["SKILL.md"],
+          rootNotices: ["SKILL.md"],
+          commit: second,
+        },
+        local
+      )
+    ).rejects.toThrow();
   });
 });
 

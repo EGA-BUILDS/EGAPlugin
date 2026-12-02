@@ -43,6 +43,14 @@ export const licenseId = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9.+-]*$/u)
   .max(256);
 export const notices = z.array(relativePath).min(1);
+export const rootNotices = z.array(relativePath.refine((value) => value !== "SKILL.md")).min(1);
+
+export function hasAllRootNotices(source: {
+  notices: readonly string[];
+  rootNotices?: readonly string[];
+}): boolean {
+  return (source.rootNotices ?? []).every((notice) => source.notices.includes(notice));
+}
 
 const externalSource = {
   id: skillId,
@@ -51,16 +59,21 @@ const externalSource = {
   commit: commitId,
   license: z.string().trim().min(1).max(256),
   notices,
-  rootNotices: notices.optional(),
+  rootNotices: rootNotices.optional(),
   baselineDigest: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
 };
 
 const sourcesSchema = z.array(
-  z.discriminatedUnion("mode", [
-    z.strictObject({ id: skillId, mode: z.literal("owned") }),
-    z.strictObject({ ...externalSource, mode: z.literal("tracked") }),
-    z.strictObject({ ...externalSource, mode: z.literal("customized") }),
-  ])
+  z
+    .discriminatedUnion("mode", [
+      z.strictObject({ id: skillId, mode: z.literal("owned") }),
+      z.strictObject({ ...externalSource, mode: z.literal("tracked") }),
+      z.strictObject({ ...externalSource, mode: z.literal("customized") }),
+    ])
+    .refine((source) => source.mode === "owned" || hasAllRootNotices(source), {
+      path: ["rootNotices"],
+      message: "every rootNotices entry must appear in notices",
+    })
 );
 
 export type SkillSource = z.infer<typeof sourcesSchema>[number];
