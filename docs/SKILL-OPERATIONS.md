@@ -144,7 +144,7 @@ Create a branch (`git checkout -b feat/import-<name>-skills main`) and run `pnpm
    pnpm skills:update --id <id> --commit <40-char-SHA>
    ```
    - For `tracked` skills, both `upstream/<id>/` and `skills/<id>/` update atomically.
-   - For `customized` skills, a three-way merge applies upstream changes onto `skills/<id>/`. If conflicts occur, the catalog is left untouched; resolve cleanly in `skills/<id>/` against the old baseline and rerun the update.
+   - For `customized` skills, a three-way merge applies upstream changes onto `skills/<id>/`. If conflicts occur, the catalog is left untouched (and simply editing the same conflicting line in `skills/<id>/` will conflict again because `updateSkill()` replays the merge against the old baseline). To recover cleanly: save your desired merged `skills/<id>/` files outside the conflicting path, temporarily reset the conflicting file(s) in `skills/<id>/` to match `upstream/<id>/` so `pnpm skills:update` advances `upstream/<id>/` and `sources.json` cleanly, then reapply your reviewed local customizations in `skills/<id>/` (keeping required notices byte-identical) and run the full verification suite.
    - If a previously `tracked` skill now requires local edits, update `skills/<id>/` and change `"mode"` to `"customized"` in `sources.json`.
 
 ---
@@ -190,7 +190,8 @@ Note: `eslint.config.mjs` and `.prettierignore` intentionally ignore `skills/**`
    git fetch origin main
    test "$(git cat-file -t "$MERGE_SHA")" = "commit"
    git merge-base --is-ancestor "$MERGE_SHA" origin/main
-   git checkout main && git pull --ff-only origin main
+   git checkout main
+   git pull --ff-only origin main
    gh workflow run deploy.yml --repo EGA-BUILDS/EGAPlugin --ref main -f ref="$MERGE_SHA"
    ```
 3. Watch the Deploy run to completion and record the Run URL, deployed Worker URL, Cloudflare Worker Version ID, and bundle size.
