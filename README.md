@@ -1,6 +1,6 @@
 # EGAPlugin
 
-EGAPlugin v0.3.0 is a personal catalog of public, non-sensitive skills served through an anonymous, read-only Streamable HTTP endpoint at `/mcp`. Connect using the deployed Worker URL with no credentials. MCP SDK v2 serves SEP-2640 Skills and the three compatibility tools `search_skills`, `get_skill` and `get_skill_file` from the same immutable catalog. [SPEC-001 Revision 8](docs/specs/SPEC-001.md) governs the release.
+EGAPlugin v0.3.0 is a personal catalog of public, non-sensitive skills served through an anonymous, read-only Streamable HTTP endpoint at `/mcp`. Connect using the deployed Worker URL with no credentials. MCP SDK v2 serves SEP-2640 Skills and the three compatibility tools `search_skills`, `get_skill` and `get_skill_file` from the same immutable catalog. [SPEC-001 Revision 8](docs/specs/SPEC-001.md) governs the release; see [docs/SKILL-OPERATIONS.md](docs/SKILL-OPERATIONS.md) for the complete skill lifecycle and rollout runbook.
 
 ## Give a coding agent one prompt
 
