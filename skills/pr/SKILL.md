@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: "Use when writing a visual PR body with diagrams, before/after evidence, and merge-danger analysis (for standard short PR creation, prefer file-pr)."
 metadata:
   credits-skill: show-me
   credits-author: Dex Horthy

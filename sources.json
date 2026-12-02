@@ -820,8 +820,9 @@
   },
   {
     "id": "create-formal-verification-skill",
+    "repository": "https://github.com/cursor/plugins",
     "path": "pstack/skills/create-formal-verification-skill",
-    "mode": "customized",
+    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
     "license": "MIT",
     "notices": ["LICENSE"],
     "rootNotices": [
@@ -830,13 +831,11 @@
         "to": "LICENSE"
       }
     ],
-    "repository": "https://github.com/cursor/plugins",
-    "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
-    "baselineDigest": "sha256:4542695b08e0cb37440dc1400cf8570d014fe19c08ca26a8d26ca17a837737be"
+    "baselineDigest": "sha256:4542695b08e0cb37440dc1400cf8570d014fe19c08ca26a8d26ca17a837737be",
+    "mode": "customized"
   },
   {
     "id": "explain-code",
-    "mode": "customized",
     "repository": "https://github.com/cursor/plugins",
     "path": "pstack/skills/teach",
     "commit": "398a4386fc824cb5e5aa538b156fccc93c73857a",
@@ -848,6 +847,106 @@
         "to": "LICENSE"
       }
     ],
-    "baselineDigest": "sha256:6843a265154c48f2f071e4b8a474440648329ce73bd3c24f6669ee7a98b5fbc8"
+    "baselineDigest": "sha256:6843a265154c48f2f071e4b8a474440648329ce73bd3c24f6669ee7a98b5fbc8",
+    "mode": "customized"
+  },
+  {
+    "id": "file-pr",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/file-pr",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:5cfd5abe741fc404533fbd5e0aef7cc6d09bff7f69a1dfbc164b6b9aa252203d",
+    "mode": "tracked"
+  },
+  {
+    "id": "full-stop",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/full-stop",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:14230a6252951299f1198f2e1da68133e99cc10859686694bbf00e3f0c050715",
+    "mode": "tracked"
+  },
+  {
+    "id": "leaving-pr-comments",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/leaving-pr-comments",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:7c9342c0910302a33faf7ddb97c8f004106cbf7481feb1636506a4a9c6cd9980",
+    "mode": "tracked"
+  },
+  {
+    "id": "modernize",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/modernize",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:d9d5d43bc89708d4379d595cff6467a64c6953ee7fa624a37f5982dda8fc7255",
+    "mode": "tracked"
+  },
+  {
+    "id": "takeover",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/takeover",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:b9e2b043ed8114d99e0c8a7ca568af6a27954ba1e916b75a7baad243cc03f959",
+    "mode": "tracked"
+  },
+  {
+    "id": "babysit-pr",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/babysit-pr",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:49bae4b186e3f034c137a0a0fb23cbd1b3b4f385f478036b9b084c9040412d35",
+    "mode": "customized"
+  },
+  {
+    "id": "council",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/council",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:f2b8b785d9b8fe8a96537b896db40e83f07295c5823aea4e95cffefb7eb59ed2",
+    "mode": "customized"
+  },
+  {
+    "id": "full-send",
+    "repository": "https://github.com/t3dotgg/tstack",
+    "path": "skills/full-send",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "baselineDigest": "sha256:1060e033262eb7eeef0232b2691f09dd7962905107e33e40b8d83c57264488b2",
+    "mode": "customized"
+  },
+  {
+    "id": "sol-loop",
+    "path": "skills/sol-loop",
+    "mode": "customized",
+    "license": "MIT",
+    "notices": ["LICENSE"],
+    "rootNotices": ["LICENSE"],
+    "repository": "https://github.com/t3dotgg/tstack",
+    "commit": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a",
+    "baselineDigest": "sha256:40745f2dceec3c863b5179447fd89bb6fe1d088c11e45fa0e4137f3ba1f128dc"
   }
 ]
