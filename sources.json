@@ -4,6 +4,10 @@
     "mode": "owned"
   },
   {
+    "id": "be-delusional",
+    "mode": "owned"
+  },
+  {
     "id": "grill-with-docs",
     "repository": "https://github.com/mattpocock/skills",
     "path": "skills/engineering/grill-with-docs",
